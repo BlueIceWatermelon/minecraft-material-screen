@@ -70,7 +70,7 @@ namespace MaterialScreen
         {
             if (msg == GlobalHotkey.WmHotkey && wParam.ToInt32() == PinHotkeyId)
             {
-                TogglePinFromHotkey();
+                ShowAndPinFromHotkey();
                 handled = true;
             }
 
@@ -591,20 +591,20 @@ namespace MaterialScreen
                 _hintText.Text = "进度未能保存到本机，请检查文件夹权限。";
                 _hintText.Foreground = Palette.WarningText;
                 _hintText.ToolTip = _saveErrorDetail;
+                _hintText.Visibility = Visibility.Visible;
             }
             else if (!string.IsNullOrEmpty(_shortcutError))
             {
                 _hintText.Text = "桌面快捷方式没创建成功，可以手动右键程序创建。";
                 _hintText.Foreground = Palette.WarningText;
                 _hintText.ToolTip = _shortcutError;
+                _hintText.Visibility = Visibility.Visible;
             }
             else
             {
-                _hintText.Text = _showIgnored
-                    ? "打勾：排到主列表队尾并变浅；取消忽略：原样排到队尾。"
-                    : "点圆圈打勾并排到队尾；再点一次取消，也会重新排队。";
-                _hintText.Foreground = Palette.Muted;
+                _hintText.Text = string.Empty;
                 _hintText.ToolTip = null;
+                _hintText.Visibility = Visibility.Collapsed;
             }
         }
 
@@ -792,11 +792,30 @@ namespace MaterialScreen
             SaveStateSafe();
         }
 
-        private void TogglePinFromHotkey()
+        private void ShowAndPinFromHotkey()
         {
-            _state.Topmost = !_state.Topmost;
+            _state.Topmost = true;
             ApplyPinState();
             SaveStateSafe();
+
+            // The hotkey only fires after a window handle exists. The guard keeps the
+            // headless UI smoke tests from creating a real on-screen window.
+            if (_hotkeyWindowHandle != IntPtr.Zero)
+            {
+                if (!IsVisible)
+                {
+                    Show();
+                }
+
+                if (WindowState == WindowState.Minimized)
+                {
+                    WindowState = WindowState.Normal;
+                }
+
+                Activate();
+                // Reassert after activation because foreground switches can disturb z-order.
+                Topmost = true;
+            }
         }
 
         private void ApplyPinState()

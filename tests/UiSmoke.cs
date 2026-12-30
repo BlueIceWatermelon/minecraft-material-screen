@@ -363,11 +363,16 @@ internal static class UiSmoke
                   !Field<AppState>(window, "_state").Topmost &&
                   pinButton.ToolTip.ToString().IndexOf("固定在最前", StringComparison.Ordinal) >= 0,
                 "ui: clicking pin again releases always-on-top and clears preference");
-            Invoke(window, "TogglePinFromHotkey");
-            bool hotkeyPinned = window.Topmost && object.Equals(pinButton.Tag, "active");
-            Invoke(window, "TogglePinFromHotkey");
-            Check(hotkeyPinned && !window.Topmost && pinButton.Tag == null,
-                "ui: global hotkey action toggles always-on-top both ways");
+            Invoke(window, "ShowAndPinFromHotkey");
+            bool hotkeyPinned = window.Topmost && object.Equals(pinButton.Tag, "active") &&
+                                Field<AppState>(window, "_state").Topmost;
+            Invoke(window, "ShowAndPinFromHotkey");
+            Check(hotkeyPinned && window.Topmost && object.Equals(pinButton.Tag, "active") &&
+                  Field<AppState>(window, "_state").Topmost,
+                "ui: global hotkey shows and pins the window without unpinning on a second press");
+            ClickButton(window, pinButton);
+            Check(!window.Topmost && pinButton.Tag == null,
+                "ui: pin button still cancels always-on-top after a hotkey summon");
 
             Button settingsButton = Field<Button>(window, "_settingsButton");
             Grid settingsOverlay = Field<Grid>(window, "_settingsOverlay");
@@ -467,8 +472,8 @@ internal static class UiSmoke
                 "ui: ignore view shows columns and no empty placeholder while populated");
             Check(object.Equals(ignoreTab.Tag, "active") && !object.Equals(mainTab.Tag, "active"),
                 "ui: ignore-list menu is highlighted as active");
-            Check(hint.Text.IndexOf("取消忽略", StringComparison.Ordinal) >= 0,
-                "ui: footer explains both ignore-list exit actions");
+            Check(hint.Visibility == Visibility.Collapsed,
+                "ui: normal footer no longer shows the old how-to paragraph");
             Render(window, Path.Combine(outputDirectory, "ui-ignore.png"), clientWidth, clientHeight);
 
             ItemsControl ignoredList = Field<ItemsControl>(window, "_ignoredList");

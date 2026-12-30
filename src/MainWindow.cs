@@ -827,11 +827,12 @@ namespace MaterialScreen
             Grid.SetColumn(_settingsButton, 0);
             footer.Children.Add(_settingsButton);
 
-            _hintText = MakeText("点圆圈打勾并排到队尾；再点一次取消，也会重新排队。", 10.8, Palette.Muted, FontWeights.Normal, UiFont);
+            _hintText = MakeText(string.Empty, 10.8, Palette.WarningText, FontWeights.Normal, UiFont);
             _hintText.TextWrapping = TextWrapping.Wrap;
             _hintText.LineHeight = 17;
             _hintText.Margin = new Thickness(0, 0, 8, 0);
             _hintText.VerticalAlignment = VerticalAlignment.Center;
+            _hintText.Visibility = Visibility.Collapsed;
             Grid.SetColumn(_hintText, 1);
             footer.Children.Add(_hintText);
 
@@ -906,7 +907,7 @@ namespace MaterialScreen
                 Height = 64,
                 Padding = new Thickness(13, 0, 12, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = "点击后按下新的快捷键；按 Esc 退出设置"
+                ToolTip = "点击后按下新快捷键；按下快捷键会显示小屏并固定在所有窗口上方"
             };
             _hotkeyCaptureButton.Click += OnHotkeyCaptureClick;
             AutomationProperties.SetName(_hotkeyCaptureButton, "设置置顶快捷键");
@@ -916,7 +917,7 @@ namespace MaterialScreen
             captureContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            textStack.Children.Add(MakeText("置顶快捷键", 13.5, Palette.Ink, FontWeights.SemiBold, UiFont));
+            textStack.Children.Add(MakeText("显示并置顶", 13.5, Palette.Ink, FontWeights.SemiBold, UiFont));
             _hotkeyHintText = MakeText("点击这里，然后按下新的快捷键", 10.5, Palette.Muted, FontWeights.Normal, UiFont);
             _hotkeyHintText.Margin = new Thickness(0, 3, 0, 0);
             textStack.Children.Add(_hotkeyHintText);
