@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using MaterialScreen;
 
@@ -69,6 +71,7 @@ internal static class Tests
             TestIgnoreWorkflow();
             TestPersistence();
             TestScanner();
+            TestDesktopShortcut();
         }
         catch (Exception ex)
         {
@@ -302,6 +305,7 @@ internal static class Tests
             state.LastFolder = @"C:\Minecraft\config\litematica";
             state.LastFile = state.LastFolder + @"\material_list_test.txt";
             state.Topmost = true;
+            state.ShortcutCreated = true;
             FileProgress progress = new FileProgress();
             progress.Queue = new List<string> { "脚手架", "平滑石头台阶" };
             progress.Checked = new List<string> { "平滑石头台阶" };
@@ -316,6 +320,7 @@ internal static class Tests
             Eq(state.LastFolder, loaded.LastFolder, "state: last folder round-trips");
             Eq(state.LastFile, loaded.LastFile, "state: last file round-trips");
             Check(loaded.Topmost, "state: always-on-top preference round-trips");
+            Check(loaded.ShortcutCreated, "state: first-run shortcut flag round-trips");
             FileProgress restored = loaded.Files[StateStore.PathKey(state.LastFile)];
             Check(restored != null, "state: progress entry found case-insensitively");
             Eq("脚手架,平滑石头台阶", string.Join(",", restored.Queue.ToArray()), "state: queue order round-trips");
@@ -334,6 +339,7 @@ internal static class Tests
             Eq("B,A", string.Join(",", legacyProgress.Queue.ToArray()), "state: legacy queue preserved");
             Eq(2, legacy.Version, "state: legacy state upgraded in memory");
             Check(!legacy.Topmost, "state: legacy state defaults to not always-on-top");
+            Check(!legacy.ShortcutCreated, "state: legacy state still needs its first shortcut");
 
             File.WriteAllText(store.StateFilePath, "{ this is not json", Encoding.UTF8);
             AppState bad = new StateStore(scratch).Load();
@@ -374,6 +380,90 @@ internal static class Tests
             {
                 MaterialFileScanner.FindTxtFiles(Path.Combine(scratch, "missing"));
             }, "scanner: missing folder gives friendly error type");
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, true);
+            }
+        }
+    }
+
+    private static string ReadShortcutTarget(string shortcutPath)
+    {
+        Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType == null)
+        {
+            return null;
+        }
+
+        object shell = Activator.CreateInstance(shellType);
+        object shortcut = null;
+        try
+        {
+            shortcut = shellType.InvokeMember(
+                "CreateShortcut",
+                BindingFlags.InvokeMethod,
+                null,
+                shell,
+                new object[] { shortcutPath });
+            return shortcut.GetType().InvokeMember(
+                "TargetPath",
+                BindingFlags.GetProperty,
+                null,
+                shortcut,
+                null) as string;
+        }
+        finally
+        {
+            if (shortcut != null && Marshal.IsComObject(shortcut))
+            {
+                Marshal.FinalReleaseComObject(shortcut);
+            }
+
+            if (shell != null && Marshal.IsComObject(shell))
+            {
+                Marshal.FinalReleaseComObject(shell);
+            }
+        }
+    }
+
+    private static void TestDesktopShortcut()
+    {
+        string scratch = Path.Combine(Path.GetTempPath(), "MaterialScreen-shortcut-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string desktop = Path.Combine(scratch, "Desktop");
+            Directory.CreateDirectory(desktop);
+            string target = Path.Combine(scratch, "材料小屏.exe");
+            File.WriteAllBytes(target, new byte[] { 0x4D, 0x5A });
+            string shortcutPath = Path.Combine(desktop, DesktopShortcut.DefaultShortcutFileName);
+            string error;
+
+            bool created = DesktopShortcut.EnsureExists(
+                shortcutPath,
+                target,
+                DesktopShortcut.DefaultDescription,
+                out error);
+            Check(created && File.Exists(shortcutPath) && string.IsNullOrEmpty(error),
+                "shortcut: first run creates a .lnk shortcut in the supplied desktop folder");
+            string resolved = ReadShortcutTarget(shortcutPath);
+            Check(!string.IsNullOrEmpty(resolved) &&
+                  string.Equals(Path.GetFullPath(resolved), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase),
+                "shortcut: the .lnk target points to the current executable");
+
+            string anotherTarget = Path.Combine(scratch, "另一个程序.exe");
+            File.WriteAllBytes(anotherTarget, new byte[] { 0x4D, 0x5A });
+            bool ensuredAgain = DesktopShortcut.EnsureExists(
+                shortcutPath,
+                anotherTarget,
+                "另一个说明",
+                out error);
+            Check(ensuredAgain &&
+                  string.Equals(Path.GetFullPath(ReadShortcutTarget(shortcutPath)), Path.GetFullPath(target),
+                      StringComparison.OrdinalIgnoreCase),
+                "shortcut: an existing shortcut is left untouched on later launches");
         }
         finally
         {

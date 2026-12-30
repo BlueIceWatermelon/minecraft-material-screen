@@ -23,6 +23,7 @@ namespace MaterialScreen
                 };
 
                 MainWindow window = new MainWindow();
+                window.EnsureFirstRunShortcut();
                 app.Run(window);
             }
             catch (Exception ex)

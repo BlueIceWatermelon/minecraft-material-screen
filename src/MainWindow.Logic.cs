@@ -2,6 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -18,6 +19,7 @@ namespace MaterialScreen
     public sealed partial class MainWindow
     {
         private string _saveErrorDetail;
+        private string _shortcutError;
 
         private void LoadInitialState()
         {
@@ -534,6 +536,12 @@ namespace MaterialScreen
                 _hintText.Foreground = Palette.WarningText;
                 _hintText.ToolTip = _saveErrorDetail;
             }
+            else if (!string.IsNullOrEmpty(_shortcutError))
+            {
+                _hintText.Text = "桌面快捷方式没创建成功，可以手动右键程序创建。";
+                _hintText.Foreground = Palette.WarningText;
+                _hintText.ToolTip = _shortcutError;
+            }
             else
             {
                 _hintText.Text = _showIgnored
@@ -565,6 +573,33 @@ namespace MaterialScreen
                 _saveErrorDetail = ex.Message;
             }
 
+            UpdateHint();
+        }
+
+        /// <summary>Called once from Program on startup; existing shortcuts are never overwritten.</summary>
+        public void EnsureFirstRunShortcut()
+        {
+            if (_state.ShortcutCreated)
+            {
+                return;
+            }
+
+            string error;
+            string exePath = Assembly.GetExecutingAssembly().Location;
+            string shortcutPath = DesktopShortcut.GetDefaultShortcutPath();
+            if (DesktopShortcut.EnsureExists(
+                shortcutPath,
+                exePath,
+                DesktopShortcut.DefaultDescription,
+                out error))
+            {
+                _shortcutError = null;
+                _state.ShortcutCreated = true;
+                SaveStateSafe();
+                return;
+            }
+
+            _shortcutError = error;
             UpdateHint();
         }
 
