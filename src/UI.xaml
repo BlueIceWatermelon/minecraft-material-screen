@@ -555,7 +555,7 @@
                            VerticalAlignment="Center"
                            Margin="0,0,2,0"/>
 
-                <Border x:Name="BoxBadge"
+                <Border x:Name="StackBadge"
                         Grid.Column="2"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Center"
@@ -563,8 +563,8 @@
                         Padding="8,4"
                         CornerRadius="8"
                         Background="#EDF3EC">
-                    <TextBlock x:Name="BoxText"
-                               Text="{Binding BoxText}"
+                    <TextBlock x:Name="StackText"
+                               Text="{Binding StackText}"
                                FontFamily="Bahnschrift, Microsoft YaHei UI"
                                FontSize="12.5"
                                FontWeight="SemiBold"
@@ -598,8 +598,8 @@
                 <Setter TargetName="Card" Property="BorderBrush" Value="#E6E2D9"/>
                 <Setter TargetName="NameText" Property="Foreground" Value="#93958D"/>
                 <Setter TargetName="TotalText" Property="Foreground" Value="#93958D"/>
-                <Setter TargetName="BoxBadge" Property="Background" Value="#E6E3DC"/>
-                <Setter TargetName="BoxText" Property="Foreground" Value="#959991"/>
+                <Setter TargetName="StackBadge" Property="Background" Value="#E6E3DC"/>
+                <Setter TargetName="StackText" Property="Foreground" Value="#959991"/>
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
@@ -650,7 +650,7 @@
                         Padding="8,4"
                         CornerRadius="8"
                         Background="#ECE7DC">
-                    <TextBlock Text="{Binding BoxText}"
+                    <TextBlock Text="{Binding StackText}"
                                FontFamily="Bahnschrift, Microsoft YaHei UI"
                                FontSize="12.5"
                                FontWeight="SemiBold"

@@ -112,7 +112,7 @@ namespace MaterialScreen
         private Grid _columnHeaderGrid;
         private TextBlock _headerNameText;
         private TextBlock _headerTotalText;
-        private TextBlock _headerBoxText;
+        private TextBlock _headerStackText;
         private Grid _listHost;
         private ScrollViewer _rowsScroll;
         private ItemsControl _rowsList;
@@ -657,12 +657,12 @@ namespace MaterialScreen
             Grid.SetColumn(_headerTotalText, 1);
             _columnHeaderGrid.Children.Add(_headerTotalText);
 
-            _headerBoxText = MakeText("盒数", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
-            _headerBoxText.HorizontalAlignment = HorizontalAlignment.Right;
-            _headerBoxText.Margin = new Thickness(0, 0, 12, 0);
-            _headerBoxText.ToolTip = "按 64 个/盒换算：满盒数 x64 + 余数";
-            Grid.SetColumn(_headerBoxText, 2);
-            _columnHeaderGrid.Children.Add(_headerBoxText);
+            _headerStackText = MakeText("组数", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            _headerStackText.HorizontalAlignment = HorizontalAlignment.Right;
+            _headerStackText.Margin = new Thickness(0, 0, 12, 0);
+            _headerStackText.ToolTip = "按 64 个/组换算：满组数 x64 + 余数";
+            Grid.SetColumn(_headerStackText, 2);
+            _columnHeaderGrid.Children.Add(_headerStackText);
 
             ConfigureColumnHeader(false);
             _columnHeader.Child = _columnHeaderGrid;

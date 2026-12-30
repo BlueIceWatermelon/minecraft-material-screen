@@ -129,15 +129,15 @@ internal static class Tests
 
     private static void TestFormatting()
     {
-        Eq("2x64+2", MaterialQueue.FormatBoxes(130), "boxes: 130 -> 2x64+2");
-        Eq("24x64+39", MaterialQueue.FormatBoxes(1575), "boxes: 1575 -> 24x64+39");
-        Eq("19x64+34", MaterialQueue.FormatBoxes(1250), "boxes: 1250 -> 19x64+34");
-        Eq("1x64+41", MaterialQueue.FormatBoxes(105), "boxes: 105 -> 1x64+41");
-        Eq("1x64", MaterialQueue.FormatBoxes(64), "boxes: exact stack omits +0");
-        Eq("2x64", MaterialQueue.FormatBoxes(128), "boxes: multiple exact stacks");
-        Eq("63", MaterialQueue.FormatBoxes(63), "boxes: below one stack");
-        Eq("4", MaterialQueue.FormatBoxes(4), "boxes: single digits");
-        Eq("0", MaterialQueue.FormatBoxes(0), "boxes: zero");
+        Eq("2x64+2", MaterialQueue.FormatStacks(130), "stacks: 130 -> 2x64+2");
+        Eq("24x64+39", MaterialQueue.FormatStacks(1575), "stacks: 1575 -> 24x64+39");
+        Eq("19x64+34", MaterialQueue.FormatStacks(1250), "stacks: 1250 -> 19x64+34");
+        Eq("1x64+41", MaterialQueue.FormatStacks(105), "stacks: 105 -> 1x64+41");
+        Eq("1x64", MaterialQueue.FormatStacks(64), "stacks: exact stack omits +0");
+        Eq("2x64", MaterialQueue.FormatStacks(128), "stacks: multiple exact stacks");
+        Eq("63", MaterialQueue.FormatStacks(63), "stacks: below one stack");
+        Eq("4", MaterialQueue.FormatStacks(4), "stacks: single digits");
+        Eq("0", MaterialQueue.FormatStacks(0), "stacks: zero");
     }
 
     private static ParsedMaterialList FourItems()
@@ -213,7 +213,7 @@ internal static class Tests
         Eq("D,B*,A,E,F", Names(rows), "restore: saved order kept, removed dropped, new items appended");
         Eq(22L, rows.Single(x => x.Name == "B").Total, "restore: quantity refreshed from newly parsed TXT");
         Eq(44L, rows.Single(x => x.Name == "D").Total, "restore: reordered item still receives current total");
-        Eq("2x64+2", rows.Single(x => x.Name == "E").BoxText, "restore: new row gets computed box text");
+        Eq("2x64+2", rows.Single(x => x.Name == "E").StackText, "restore: new row gets computed stack text");
         Eq("C", Names(ignoredRows), "restore: ignored names are excluded from active and rebuilt separately");
         Eq(33L, ignoredRows[0].Total, "restore: ignored row receives refreshed quantity");
         Check(!ignoredRows[0].IsChecked, "restore: ignored row never inherits a completed mark");

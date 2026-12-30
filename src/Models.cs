@@ -67,9 +67,9 @@ namespace MaterialScreen
             get { return _total.ToString(CultureInfo.InvariantCulture); }
         }
 
-        public string BoxText
+        public string StackText
         {
-            get { return MaterialQueue.FormatBoxes(_total); }
+            get { return MaterialQueue.FormatStacks(_total); }
         }
 
         public bool IsChecked

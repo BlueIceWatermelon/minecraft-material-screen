@@ -5,31 +5,31 @@ using System.Linq;
 
 namespace MaterialScreen
 {
-    /// <summary>Pure list rules: 64-per-box formatting and the click-to-requeue-at-tail behaviour.</summary>
+    /// <summary>Pure list rules: 64-per-stack formatting and the click-to-requeue-at-tail behaviour.</summary>
     public static class MaterialQueue
     {
-        public const long ItemsPerBox = 64;
+        public const long ItemsPerStack = 64;
 
-        public static string FormatBoxes(long total)
+        public static string FormatStacks(long total)
         {
             if (total <= 0)
             {
                 return "0";
             }
 
-            long fullBoxes = total / ItemsPerBox;
-            long remainder = total % ItemsPerBox;
-            if (fullBoxes == 0)
+            long fullStacks = total / ItemsPerStack;
+            long remainder = total % ItemsPerStack;
+            if (fullStacks == 0)
             {
                 return total.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
 
             if (remainder == 0)
             {
-                return fullBoxes.ToString(System.Globalization.CultureInfo.InvariantCulture) + "x64";
+                return fullStacks.ToString(System.Globalization.CultureInfo.InvariantCulture) + "x64";
             }
 
-            return fullBoxes.ToString(System.Globalization.CultureInfo.InvariantCulture) + "x64+" +
+            return fullStacks.ToString(System.Globalization.CultureInfo.InvariantCulture) + "x64+" +
                    remainder.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
