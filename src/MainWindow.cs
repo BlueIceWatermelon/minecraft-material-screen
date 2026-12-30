@@ -187,9 +187,9 @@ namespace MaterialScreen
         private void InitializeWindow()
         {
             Title = "材料小屏";
-            Width = 490;
+            Width = 510;
             Height = 813;
-            MinWidth = 460;
+            MinWidth = 480;
             MinHeight = 660;
             Background = Palette.Canvas;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -664,20 +664,20 @@ namespace MaterialScreen
 
             _headerNameText = MakeText("物品", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
             _headerNameText.HorizontalAlignment = HorizontalAlignment.Left;
-            Grid.SetColumn(_headerNameText, 0);
+            Grid.SetColumn(_headerNameText, 1);
             _columnHeaderGrid.Children.Add(_headerNameText);
 
             _headerTotalText = MakeText("需求总数", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
             _headerTotalText.HorizontalAlignment = HorizontalAlignment.Right;
             _headerTotalText.Margin = new Thickness(0, 0, 2, 0);
-            Grid.SetColumn(_headerTotalText, 1);
+            Grid.SetColumn(_headerTotalText, 2);
             _columnHeaderGrid.Children.Add(_headerTotalText);
 
             _headerStackText = MakeText("组数", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
             _headerStackText.HorizontalAlignment = HorizontalAlignment.Right;
             _headerStackText.Margin = new Thickness(0, 0, 12, 0);
             _headerStackText.ToolTip = "按 64 个/组换算：满组数 x64 + 余数";
-            Grid.SetColumn(_headerStackText, 2);
+            Grid.SetColumn(_headerStackText, 3);
             _columnHeaderGrid.Children.Add(_headerStackText);
 
             ConfigureColumnHeader(false);
@@ -692,9 +692,10 @@ namespace MaterialScreen
                 return;
             }
 
-            // The first three columns must match the row template. The trailing action
+            // The icon/text/value columns must match the row template. The trailing action
             // columns differ between the two lists, so they are rebuilt when switching views.
             _columnHeaderGrid.ColumnDefinitions.Clear();
+            _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
             _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
             _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });

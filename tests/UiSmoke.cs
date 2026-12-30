@@ -220,6 +220,14 @@ internal static class UiSmoke
         return rows.Count(x => x.IsChecked);
     }
 
+    private static bool HasIconFile(MaterialRow row)
+    {
+        Uri uri;
+        return !string.IsNullOrEmpty(row.IconPath) &&
+               Uri.TryCreate(row.IconPath, UriKind.Absolute, out uri) &&
+               uri.IsFile && File.Exists(uri.LocalPath);
+    }
+
     private static double RightEdge(TextBlock block, Visual relativeTo)
     {
         Point point = block.TransformToAncestor(relativeTo).Transform(new Point(block.ActualWidth, 0));
@@ -251,7 +259,7 @@ internal static class UiSmoke
             string fixture = Path.Combine(root, "tests\\fixtures\\material_list_sample.txt");
             Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             MainWindow window = new MainWindow();
-            const double clientWidth = 474;
+            const double clientWidth = 494;
             const double clientHeight = 774;
 
             // 1. A fresh install has no hard-coded folder and invites the user to choose one.
@@ -331,6 +339,10 @@ internal static class UiSmoke
                   firstRowButtons.Any(x => object.Equals(x.Tag, "toggle")) &&
                   firstRowButtons.Count == 2,
                 "ui: each material row generates one ignore button and one circle button");
+            Check(rows.All(HasIconFile), "ui: every material row receives an icon file");
+            Image firstRowIcon = FindDescendant<Image>(firstContainer);
+            Check(firstRowIcon != null && firstRowIcon.ActualWidth >= 24 && firstRowIcon.IsHitTestVisible == false,
+                "ui: material texture is rendered before the item name");
             FrameworkElement windowRoot = (FrameworkElement)window.Content;
             TextBlock headerTotal = Field<TextBlock>(window, "_headerTotalText");
             TextBlock headerStack = Field<TextBlock>(window, "_headerStackText");
@@ -457,6 +469,7 @@ internal static class UiSmoke
                   rows.Concat(ignoredRows).Select(x => x.Name).Distinct().Count() == 29,
                 "ui: ignore action neither loses nor duplicates material rows");
             Check(ignoredRows.All(x => !x.IsChecked), "ui: rows enter the ignore list unchecked");
+            Check(ignoredRows.All(HasIconFile), "ui: ignored rows keep their material texture icons");
             Check(mainBadge.Text == "25" && ignoreBadge.Text == "4", "ui: menu badges update after ignoring");
             Check(progress.Text == "已完成 1 / 25 项", "ui: ignore rows no longer count toward main-list progress");
             Check(reset.IsEnabled, "ui: reset is enabled after queue and ignore changes");

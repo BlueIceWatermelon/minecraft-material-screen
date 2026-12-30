@@ -27,6 +27,8 @@ $references = @(
     'System.dll',
     'System.Core.dll',
     'System.Drawing.dll',
+    'System.IO.Compression.dll',
+    'System.IO.Compression.FileSystem.dll',
     'System.Web.Extensions.dll'
 ) | ForEach-Object { Join-Path $framework $_ }
 

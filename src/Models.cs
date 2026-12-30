@@ -42,6 +42,7 @@ namespace MaterialScreen
         private readonly string _name;
         private readonly long _total;
         private bool _isChecked;
+        private string _iconPath;
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -70,6 +71,21 @@ namespace MaterialScreen
         public string StackText
         {
             get { return MaterialQueue.FormatStacks(_total); }
+        }
+
+        public string IconPath
+        {
+            get { return _iconPath; }
+            set
+            {
+                if (string.Equals(_iconPath, value, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _iconPath = value;
+                OnPropertyChanged("IconPath");
+            }
         }
 
         public bool IsChecked

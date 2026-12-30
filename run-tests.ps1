@@ -17,12 +17,16 @@ $sources = @(
     (Join-Path $root 'src\DesktopShortcut.cs'),
     (Join-Path $root 'src\HotkeyConfig.cs'),
     (Join-Path $root 'src\GlobalHotkey.cs'),
+    (Join-Path $root 'src\MinecraftTextureProvider.cs'),
     (Join-Path $root 'tests\Tests.cs')
 )
 
 $references = @(
     (Join-Path $framework 'System.dll'),
     (Join-Path $framework 'System.Core.dll'),
+    (Join-Path $framework 'System.Drawing.dll'),
+    (Join-Path $framework 'System.IO.Compression.dll'),
+    (Join-Path $framework 'System.IO.Compression.FileSystem.dll'),
     (Join-Path $framework 'System.Web.Extensions.dll')
 )
 

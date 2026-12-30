@@ -127,7 +127,7 @@ namespace MaterialScreen
             }
         }
 
-        private static string ResolveDataDirectory()
+        public static string ResolveDataDirectory()
         {
             string overridden = Environment.GetEnvironmentVariable("MATERIAL_SCREEN_DATA_DIR");
             if (!string.IsNullOrWhiteSpace(overridden))

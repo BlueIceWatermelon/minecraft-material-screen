@@ -28,6 +28,8 @@ namespace MaterialScreen
         private bool _hotkeyRegistered;
         private bool _hotkeyCapturing;
         private string _hotkeyRegistrationError;
+        private MinecraftTextureProvider _textureProvider;
+        private string _textureProviderFolder;
 
         protected override void OnSourceInitialized(EventArgs e)
         {
@@ -109,6 +111,7 @@ namespace MaterialScreen
             CloseFilePopup();
             _folder = folder;
             _state.LastFolder = folder;
+            EnsureTextureProvider(folder);
 
             try
             {
@@ -413,6 +416,7 @@ namespace MaterialScreen
                 _fileButton.ToolTip = "暂无可选的 TXT 材料清单";
             }
 
+            ApplyRowIcons();
             UpdateProgress();
             UpdateNavigation();
             UpdateListView();
@@ -685,6 +689,43 @@ namespace MaterialScreen
 
             _state.Files[StateStore.PathKey(_currentFile.FullPath)] = progress;
             SaveStateSafe();
+        }
+
+        private void EnsureTextureProvider(string folder)
+        {
+            if (_textureProvider != null && PathEquals(_textureProviderFolder, folder))
+            {
+                return;
+            }
+
+            _textureProviderFolder = folder;
+            try
+            {
+                _textureProvider = MinecraftTextureProvider.CreateForFolder(
+                    folder, StateStore.ResolveDataDirectory());
+            }
+            catch
+            {
+                _textureProvider = null;
+            }
+        }
+
+        private void ApplyRowIcons()
+        {
+            if (_textureProvider == null)
+            {
+                return;
+            }
+
+            foreach (MaterialRow row in _rows)
+            {
+                row.IconPath = _textureProvider.GetIconUri(row.Name);
+            }
+
+            foreach (MaterialRow row in _ignoredRows)
+            {
+                row.IconPath = _textureProvider.GetIconUri(row.Name);
+            }
         }
 
         private void ScrollRowsToTop()

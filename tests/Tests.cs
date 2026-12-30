@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using MaterialScreen;
 
@@ -73,6 +77,7 @@ internal static class Tests
             TestPersistence();
             TestScanner();
             TestDesktopShortcut();
+            TestMinecraftTextures();
         }
         catch (Exception ex)
         {
@@ -493,6 +498,108 @@ internal static class Tests
                   string.Equals(Path.GetFullPath(ReadShortcutTarget(shortcutPath)), Path.GetFullPath(target),
                       StringComparison.OrdinalIgnoreCase),
                 "shortcut: an existing shortcut is left untouched on later launches");
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, true);
+            }
+        }
+    }
+
+    private static byte[] MakePngBytes(Color color, int width, int height)
+    {
+        using (Bitmap bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb))
+        using (Graphics graphics = Graphics.FromImage(bitmap))
+        using (MemoryStream stream = new MemoryStream())
+        {
+            graphics.Clear(color);
+            bitmap.Save(stream, ImageFormat.Png);
+            return stream.ToArray();
+        }
+    }
+
+    private static void AddZipFile(ZipArchive archive, string name, byte[] bytes)
+    {
+        ZipArchiveEntry entry = archive.CreateEntry(name);
+        using (Stream stream = entry.Open())
+        {
+            stream.Write(bytes, 0, bytes.Length);
+        }
+    }
+
+    private static void TestMinecraftTextures()
+    {
+        string scratch = Path.Combine(Path.GetTempPath(), "MaterialScreen-texture-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(scratch);
+            string assets = Path.Combine(scratch, "assets");
+            Directory.CreateDirectory(Path.Combine(assets, "indexes"));
+            string jarPath = Path.Combine(scratch, "test-version.jar");
+            File.WriteAllText(Path.Combine(scratch, "test-version.json"),
+                "{\"assetIndex\":{\"id\":\"17\"}}", new UTF8Encoding(false));
+
+            string languageJson = "{\"item.minecraft.test_sword\":\"测试剑\",\"block.minecraft.test_block\":\"测试方块\",\"block.minecraft.test_chest\":\"测试箱子\"}";
+            string languageHash;
+            using (SHA1 sha = SHA1.Create())
+            {
+                languageHash = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(languageJson)))
+                    .Replace("-", string.Empty).ToLowerInvariant();
+            }
+
+            string objectDirectory = Path.Combine(assets, "objects", languageHash.Substring(0, 2));
+            Directory.CreateDirectory(objectDirectory);
+            File.WriteAllText(Path.Combine(objectDirectory, languageHash.Substring(2)), languageJson,
+                new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(assets, "indexes", "17.json"),
+                "{\"objects\":{\"minecraft/lang/zh_cn.json\":{\"hash\":\"" + languageHash + "\"}}}",
+                new UTF8Encoding(false));
+
+            byte[] blockTexture = MakePngBytes(Color.FromArgb(180, 60, 40), 16, 16);
+            byte[] swordTexture = MakePngBytes(Color.FromArgb(40, 120, 200), 16, 16);
+            byte[] chestTexture = MakePngBytes(Color.FromArgb(120, 150, 60), 64, 64);
+            using (FileStream stream = File.Create(jarPath))
+            using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Create))
+            {
+                AddZipFile(archive, "assets/minecraft/items/test_block.json", Encoding.UTF8.GetBytes(
+                    "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"minecraft:block/test_block\"}}"));
+                AddZipFile(archive, "assets/minecraft/models/block/test_block.json", Encoding.UTF8.GetBytes(
+                    "{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"minecraft:block/test_texture\"}}"));
+                AddZipFile(archive, "assets/minecraft/textures/block/test_texture.png", blockTexture);
+
+                AddZipFile(archive, "assets/minecraft/items/test_sword.json", Encoding.UTF8.GetBytes(
+                    "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"minecraft:item/test_sword\"}}"));
+                AddZipFile(archive, "assets/minecraft/models/item/test_sword.json", Encoding.UTF8.GetBytes(
+                    "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"minecraft:item/test_sword_texture\"}}"));
+                AddZipFile(archive, "assets/minecraft/textures/item/test_sword_texture.png", swordTexture);
+
+                AddZipFile(archive, "assets/minecraft/items/test_chest.json", Encoding.UTF8.GetBytes(
+                    "{\"model\":{\"type\":\"minecraft:select\",\"fallback\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/test_chest\",\"model\":{\"type\":\"minecraft:chest\",\"texture\":\"minecraft:normal\"}}}}"));
+                AddZipFile(archive, "assets/minecraft/models/item/test_chest.json", Encoding.UTF8.GetBytes(
+                    "{\"textures\":{\"particle\":\"minecraft:block/test_texture\"}}"));
+                AddZipFile(archive, "assets/minecraft/textures/entity/chest/normal.png", chestTexture);
+            }
+
+            MinecraftTextureProvider provider = MinecraftTextureProvider.CreateForPaths(
+                jarPath, assets, Path.Combine(scratch, "cache"));
+            string blockUri = provider.GetIconUri("测试方块");
+            string swordUri = provider.GetIconUri("测试剑");
+            string chestUri = provider.GetIconUri("测试箱子");
+            string placeholderUri = provider.GetIconUri("不存在的测试物品");
+            Check(File.ReadAllBytes(new Uri(blockUri).LocalPath).SequenceEqual(blockTexture),
+                "texture: block name resolves to its Minecraft block texture");
+            Check(File.ReadAllBytes(new Uri(swordUri).LocalPath).SequenceEqual(swordTexture),
+                "texture: item name resolves through the generated item model");
+            bool cachedSame = provider.GetIconUri("测试方块") == blockUri;
+            using (Image chestImage = Image.FromFile(new Uri(chestUri).LocalPath))
+            {
+                Check(cachedSame && chestImage.Width == 16 && chestImage.Height == 16,
+                    "texture: special chest model is cropped to a square icon and cached");
+            }
+            Check(File.Exists(new Uri(placeholderUri).LocalPath) && placeholderUri != blockUri,
+                "texture: unknown names get a local placeholder image");
         }
         finally
         {
