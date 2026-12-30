@@ -119,6 +119,17 @@
         </Setter>
     </Style>
 
+    <Style x:Key="PinButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconButtonStyle}">
+        <Setter Property="Foreground" Value="#5D6D63"/>
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="active">
+                <Setter Property="Foreground" Value="#2F6B54"/>
+                <Setter Property="Background" Value="#E8F2EB"/>
+                <Setter Property="BorderBrush" Value="#B7D0BF"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="SelectorButtonStyle" TargetType="{x:Type Button}">
         <Setter Property="Foreground" Value="#24332B"/>
         <Setter Property="Background" Value="#FFFDF8"/>

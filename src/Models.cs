@@ -150,6 +150,7 @@ namespace MaterialScreen
         public int Version { get; set; }
         public string LastFolder { get; set; }
         public string LastFile { get; set; }
+        public bool Topmost { get; set; }
         public Dictionary<string, FileProgress> Files { get; set; }
 
         public AppState()

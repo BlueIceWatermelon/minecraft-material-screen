@@ -338,6 +338,27 @@ internal static class UiSmoke
             Check(Math.Abs(RightEdge(headerBox, windowRoot) - RightEdge(mainBoxText, windowRoot)) < 0.51,
                 "ui: box header right-aligns with material box badges");
 
+            Button pinButton = Field<Button>(window, "_pinButton");
+            Button headerUpdateButton = Field<Button>(window, "_refreshButton");
+            Check(!window.Topmost && pinButton.Tag == null,
+                "ui: new window starts without always-on-top");
+            Point pinAt = pinButton.TranslatePoint(new Point(0, 0), windowRoot);
+            Point headerUpdateAt = headerUpdateButton.TranslatePoint(new Point(0, 0), windowRoot);
+            Check(Math.Abs(pinAt.Y - headerUpdateAt.Y) < 0.5 && pinAt.X < headerUpdateAt.X &&
+                  pinAt.X > windowRoot.ActualWidth / 2.0,
+                "ui: pin button sits beside update button in the top-right header");
+            ClickButton(window, pinButton);
+            Check(window.Topmost && object.Equals(pinButton.Tag, "active") &&
+                  pinButton.ToolTip.ToString().IndexOf("取消固定", StringComparison.Ordinal) >= 0 &&
+                  Field<AppState>(window, "_state").Topmost,
+                "ui: clicking pin enables always-on-top, highlights button and stores preference");
+            Render(window, Path.Combine(outputDirectory, "ui-pinned.png"), clientWidth, clientHeight);
+            ClickButton(window, pinButton);
+            Check(!window.Topmost && pinButton.Tag == null &&
+                  !Field<AppState>(window, "_state").Topmost &&
+                  pinButton.ToolTip.ToString().IndexOf("固定在最前", StringComparison.Ordinal) >= 0,
+                "ui: clicking pin again releases always-on-top and clears preference");
+
             // 2. Drive real routed Click events through the rendered row buttons.
             MaterialRow first = rows[0];
             ClickRow(window, first);

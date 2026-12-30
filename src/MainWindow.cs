@@ -29,6 +29,7 @@ namespace MaterialScreen
         private const string GlyphError = "\uE783";
         private const string GlyphDocument = "\uE8A5";
         private const string GlyphEmptyFolder = "\uE838";
+        private const string GlyphPin = "\uE718";
 
         private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI");
         private static readonly FontFamily NumberFont = new FontFamily("Bahnschrift");
@@ -81,6 +82,8 @@ namespace MaterialScreen
         private bool _showIgnored;
         private bool _scrollMainToTail;
 
+        private Button _pinButton;
+        private TextBlock _pinGlyphText;
         private Button _refreshButton;
         private Border _navBar;
         private Button _mainTabButton;
@@ -151,6 +154,7 @@ namespace MaterialScreen
 
             InitializeWindow();
             BuildInterface();
+            ApplyPinState();
             LoadInitialState();
         }
 
@@ -336,6 +340,17 @@ namespace MaterialScreen
             Grid.SetColumn(titleStack, 1);
             header.Children.Add(titleStack);
 
+            _pinGlyphText = MakeGlyph(GlyphPin, 14.2, Palette.InkSoft);
+            _pinButton = new Button
+            {
+                Style = StyleOf("PinButtonStyle"),
+                Content = _pinGlyphText,
+                Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _pinButton.Click += OnPinClick;
+            AutomationProperties.SetName(_pinButton, "将窗口固定在最前");
+
             _refreshButton = new Button
             {
                 Style = StyleOf("IconButtonStyle"),
@@ -345,8 +360,17 @@ namespace MaterialScreen
             };
             _refreshButton.Click += OnRefreshClick;
             AutomationProperties.SetName(_refreshButton, "更新并按需求总数排序");
-            Grid.SetColumn(_refreshButton, 2);
-            header.Children.Add(_refreshButton);
+
+            StackPanel headerActions = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            headerActions.Children.Add(_pinButton);
+            headerActions.Children.Add(_refreshButton);
+            Grid.SetColumn(headerActions, 2);
+            header.Children.Add(headerActions);
             return header;
         }
 

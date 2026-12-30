@@ -694,6 +694,29 @@ namespace MaterialScreen
             OpenFolder(_folder, preferred);
         }
 
+        private void OnPinClick(object sender, RoutedEventArgs e)
+        {
+            _state.Topmost = !_state.Topmost;
+            ApplyPinState();
+            SaveStateSafe();
+        }
+
+        private void ApplyPinState()
+        {
+            Topmost = _state.Topmost;
+            if (_pinButton == null || _pinGlyphText == null)
+            {
+                return;
+            }
+
+            _pinButton.Tag = _state.Topmost ? "active" : null;
+            _pinGlyphText.Foreground = _state.Topmost ? Palette.Accent : Palette.InkSoft;
+            _pinButton.ToolTip = _state.Topmost
+                ? "已固定在最前 · 点击取消固定"
+                : "固定在最前（窗口化或无边框全屏游戏时对照材料）";
+            AutomationProperties.SetName(_pinButton, _state.Topmost ? "取消窗口置顶" : "将窗口固定在最前");
+        }
+
         private void OnEmptyActionClick(object sender, RoutedEventArgs e)
         {
             if (_emptyKind == EmptyKind.ParseError)

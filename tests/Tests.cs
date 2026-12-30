@@ -301,6 +301,7 @@ internal static class Tests
             AppState state = new AppState();
             state.LastFolder = @"C:\Minecraft\config\litematica";
             state.LastFile = state.LastFolder + @"\material_list_test.txt";
+            state.Topmost = true;
             FileProgress progress = new FileProgress();
             progress.Queue = new List<string> { "脚手架", "平滑石头台阶" };
             progress.Checked = new List<string> { "平滑石头台阶" };
@@ -314,6 +315,7 @@ internal static class Tests
             AppState loaded = new StateStore(scratch).Load();
             Eq(state.LastFolder, loaded.LastFolder, "state: last folder round-trips");
             Eq(state.LastFile, loaded.LastFile, "state: last file round-trips");
+            Check(loaded.Topmost, "state: always-on-top preference round-trips");
             FileProgress restored = loaded.Files[StateStore.PathKey(state.LastFile)];
             Check(restored != null, "state: progress entry found case-insensitively");
             Eq("脚手架,平滑石头台阶", string.Join(",", restored.Queue.ToArray()), "state: queue order round-trips");
@@ -331,6 +333,7 @@ internal static class Tests
                 "state: v0.1 progress without Ignored upgrades safely");
             Eq("B,A", string.Join(",", legacyProgress.Queue.ToArray()), "state: legacy queue preserved");
             Eq(2, legacy.Version, "state: legacy state upgraded in memory");
+            Check(!legacy.Topmost, "state: legacy state defaults to not always-on-top");
 
             File.WriteAllText(store.StateFilePath, "{ this is not json", Encoding.UTF8);
             AppState bad = new StateStore(scratch).Load();
