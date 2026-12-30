@@ -275,6 +275,21 @@ internal static class UiSmoke
             Check(Field<TextBlock>(window, "_emptyTitle").Text == "选一个材料文件夹" && !ignoreTab.IsEnabled,
                 "ui: first launch shows the choose-folder empty state");
 
+            Grid contextRow = Field<Grid>(window, "_contextRow");
+            Button folderButton = Field<Button>(window, "_folderButton");
+            Border navBar = Field<Border>(window, "_navBar");
+            List<Button> contextButtons = FindDescendants<Button>(contextRow);
+            Check(contextButtons.Contains(folderButton) && contextButtons.Contains(Field<Button>(window, "_fileButton")) &&
+                  contextButtons.Count == 2,
+                "ui: folder chooser and current-file chooser share one compact row");
+            Point folderAt = folderButton.TranslatePoint(new Point(0, 0), contextRow);
+            Point fileAt = Field<Button>(window, "_fileButton").TranslatePoint(new Point(0, 0), contextRow);
+            Check(folderButton.ActualHeight <= 38.1 && Field<Button>(window, "_fileButton").ActualHeight <= 38.1 &&
+                  Math.Abs(folderAt.Y - fileAt.Y) < 0.5 && fileAt.X > folderAt.X,
+                "ui: compact folder and file selectors are aligned side by side and reduced in height");
+            Check(Grid.GetRow(contextRow) < Grid.GetRow(navBar),
+                "ui: material-list and ignore-list menu sits below the folder/file row");
+
             // Use a neutral public-documents demo folder for screenshots, so published
             // images do not expose a local user name or game directory.
             publicDemoRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments),

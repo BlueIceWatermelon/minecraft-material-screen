@@ -304,24 +304,24 @@ namespace MaterialScreen
 
         private void UpdateChrome()
         {
-            // Folder card.
+            // Compact folder chooser.
             if (string.IsNullOrWhiteSpace(_folder))
             {
-                _folderNameText.Text = "尚未选择文件夹";
-                _folderNameText.Foreground = Palette.InkSoft;
-                _folderPathText.Text = "选择包含 Litematica 材料列表的文件夹";
-                _folderPathText.ToolTip = null;
-                _folderGlyphText.Foreground = Palette.Faint;
-                _folderButton.Content = "选择文件夹";
+                _folderNameText.Text = "选择文件夹";
+                _folderNameText.Foreground = Palette.Accent;
+                _folderGlyphText.Foreground = Palette.Accent;
+                _folderChevronText.Foreground = Palette.Accent;
+                _folderButton.ToolTip = "选择 Litematica 材料列表所在的文件夹";
+                AutomationProperties.SetName(_folderButton, "选择材料列表所在文件夹");
             }
             else
             {
                 _folderNameText.Text = GetFolderDisplayName(_folder);
                 _folderNameText.Foreground = Palette.Ink;
-                _folderPathText.Text = _folder;
-                _folderPathText.ToolTip = _folder;
                 _folderGlyphText.Foreground = Palette.Accent;
-                _folderButton.Content = "更换文件夹";
+                _folderChevronText.Foreground = Palette.Muted;
+                _folderButton.ToolTip = "更换文件夹 · 当前：" + _folder;
+                AutomationProperties.SetName(_folderButton, "更换材料文件夹");
             }
 
             _refreshButton.IsEnabled = !string.IsNullOrWhiteSpace(_folder);

@@ -91,10 +91,10 @@ namespace MaterialScreen
         private Border _ignoreTabBadge;
         private TextBlock _mainTabBadgeText;
         private TextBlock _ignoreTabBadgeText;
-        private Border _folderCard;
+        private Grid _contextRow;
         private TextBlock _folderGlyphText;
         private TextBlock _folderNameText;
-        private TextBlock _folderPathText;
+        private TextBlock _folderChevronText;
         private Button _folderButton;
         private Button _fileButton;
         private TextBlock _fileGlyphText;
@@ -246,19 +246,18 @@ namespace MaterialScreen
             Grid shell = new Grid();
             Grid main = new Grid { Margin = new Thickness(24, 18, 24, 12) };
 
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 7; i++)
             {
                 main.RowDefinitions.Add(new RowDefinition
                 {
-                    Height = i == 6 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto
+                    Height = i == 5 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto
                 });
             }
 
             shell.Children.Add(main);
             main.Children.Add(BuildHeader());
+            main.Children.Add(BuildContextRow());
             main.Children.Add(BuildNavigation());
-            main.Children.Add(BuildFolderCard());
-            main.Children.Add(BuildFileRow());
             main.Children.Add(BuildSummaryHost());
             main.Children.Add(BuildColumnHeader());
             main.Children.Add(BuildListHost());
@@ -367,7 +366,7 @@ namespace MaterialScreen
             _navBar = new Border
             {
                 Height = 38,
-                Margin = new Thickness(0, 10, 0, 0),
+                Margin = new Thickness(0, 8, 0, 0),
                 Padding = new Thickness(3),
                 CornerRadius = new CornerRadius(12),
                 Background = Palette.NavTrack,
@@ -441,84 +440,59 @@ namespace MaterialScreen
             return _navBar;
         }
 
-        private Border BuildFolderCard()
+        private Grid BuildContextRow()
         {
-            _folderCard = new Border
+            _contextRow = new Grid
             {
-                Background = Palette.Surface,
-                BorderBrush = Palette.Border,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(16),
-                Padding = new Thickness(14, 10, 10, 10),
-                Margin = new Thickness(0, 12, 0, 0),
-                SnapsToDevicePixels = true
+                Height = 38,
+                Margin = new Thickness(0, 12, 0, 0)
             };
-            Grid grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _contextRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34, GridUnitType.Star) });
+            _contextRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66, GridUnitType.Star) });
 
-            StackPanel info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            Grid nameLine = new Grid();
-            nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            _folderGlyphText = MakeGlyph(GlyphFolder, 14.5, Palette.Accent);
-            _folderGlyphText.Margin = new Thickness(0, 0, 7, 0);
-            _folderGlyphText.HorizontalAlignment = HorizontalAlignment.Left;
-            Grid.SetColumn(_folderGlyphText, 0);
-            nameLine.Children.Add(_folderGlyphText);
-
-            _folderNameText = MakeText(string.Empty, 13.5, Palette.Ink, FontWeights.SemiBold, UiFont);
-            _folderNameText.TextTrimming = TextTrimming.CharacterEllipsis;
-            Grid.SetColumn(_folderNameText, 1);
-            nameLine.Children.Add(_folderNameText);
-            info.Children.Add(nameLine);
-
-            _folderPathText = MakeText(string.Empty, 10.5, Palette.Muted, FontWeights.Normal, UiFont);
-            _folderPathText.Margin = new Thickness(21, 2, 0, 0);
-            _folderPathText.TextTrimming = TextTrimming.CharacterEllipsis;
-            info.Children.Add(_folderPathText);
-            Grid.SetColumn(info, 0);
-            grid.Children.Add(info);
-
+            // Compact folder chooser: folder icon, current folder name, chevron.
             _folderButton = new Button
             {
-                Style = StyleOf("SecondaryButtonStyle"),
-                Content = "选择文件夹",
-                MinWidth = 88,
-                Height = 34,
-                Padding = new Thickness(12, 0, 12, 0),
-                Margin = new Thickness(12, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
+                Style = StyleOf("SelectorButtonStyle"),
+                Height = 38,
+                Padding = new Thickness(9, 0, 9, 0),
+                Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = "选择材料列表所在文件夹"
             };
             _folderButton.Click += OnChooseFolderClick;
             AutomationProperties.SetName(_folderButton, "选择材料列表所在文件夹");
-            Grid.SetColumn(_folderButton, 1);
-            grid.Children.Add(_folderButton);
 
-            _folderCard.Child = grid;
-            return _folderCard;
-        }
+            Grid folderContent = new Grid();
+            folderContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            folderContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            folderContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        private Grid BuildFileRow()
-        {
-            Grid row = new Grid
-            {
-                Height = 42,
-                Margin = new Thickness(0, 12, 0, 0)
-            };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _folderGlyphText = MakeGlyph(GlyphFolder, 13.5, Palette.Accent);
+            _folderGlyphText.Margin = new Thickness(0, 0, 6, 0);
+            _folderGlyphText.HorizontalAlignment = HorizontalAlignment.Left;
+            Grid.SetColumn(_folderGlyphText, 0);
+            folderContent.Children.Add(_folderGlyphText);
 
-            TextBlock label = MakeText("当前文件", 11.5, Palette.Muted, FontWeights.SemiBold, UiFont);
-            label.Margin = new Thickness(0, 0, 12, 0);
-            Grid.SetColumn(label, 0);
-            row.Children.Add(label);
+            _folderNameText = MakeText("选择文件夹", 11.8, Palette.Ink, FontWeights.SemiBold, UiFont);
+            _folderNameText.TextTrimming = TextTrimming.CharacterEllipsis;
+            Grid.SetColumn(_folderNameText, 1);
+            folderContent.Children.Add(_folderNameText);
 
+            _folderChevronText = MakeGlyph(GlyphChevronDown, 8.8, Palette.Muted);
+            _folderChevronText.Margin = new Thickness(6, 0, 0, 0);
+            Grid.SetColumn(_folderChevronText, 2);
+            folderContent.Children.Add(_folderChevronText);
+            _folderButton.Content = folderContent;
+            Grid.SetColumn(_folderButton, 0);
+            _contextRow.Children.Add(_folderButton);
+
+            // Compact current-file chooser on the same line.
             _fileButton = new Button
             {
                 Style = StyleOf("SelectorButtonStyle"),
-                Height = 42,
+                Height = 38,
+                Padding = new Thickness(9, 0, 9, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = "展开这个文件夹里的 TXT 材料清单"
             };
@@ -530,25 +504,26 @@ namespace MaterialScreen
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            _fileGlyphText = MakeGlyph(GlyphFile, 14, Palette.Accent);
-            _fileGlyphText.Margin = new Thickness(0, 0, 9, 0);
+            _fileGlyphText = MakeGlyph(GlyphFile, 13.5, Palette.Accent);
+            _fileGlyphText.Margin = new Thickness(0, 0, 6, 0);
+            _fileGlyphText.HorizontalAlignment = HorizontalAlignment.Left;
             Grid.SetColumn(_fileGlyphText, 0);
             content.Children.Add(_fileGlyphText);
 
-            _fileNameText = MakeText(string.Empty, 12.5, Palette.Ink, FontWeights.SemiBold, UiFont);
+            _fileNameText = MakeText(string.Empty, 11.8, Palette.Ink, FontWeights.SemiBold, UiFont);
             _fileNameText.TextTrimming = TextTrimming.CharacterEllipsis;
             Grid.SetColumn(_fileNameText, 1);
             content.Children.Add(_fileNameText);
 
-            _chevronText = MakeGlyph(GlyphChevronDown, 9.5, Palette.Muted);
-            _chevronText.Margin = new Thickness(9, 0, 0, 0);
+            _chevronText = MakeGlyph(GlyphChevronDown, 8.8, Palette.Muted);
+            _chevronText.Margin = new Thickness(6, 0, 0, 0);
             Grid.SetColumn(_chevronText, 2);
             content.Children.Add(_chevronText);
 
             _fileButton.Content = content;
             Grid.SetColumn(_fileButton, 1);
-            row.Children.Add(_fileButton);
-            return row;
+            _contextRow.Children.Add(_fileButton);
+            return _contextRow;
         }
 
         private Grid BuildProgress()
