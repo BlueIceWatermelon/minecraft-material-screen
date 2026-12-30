@@ -259,6 +259,7 @@ internal static class UiSmoke
             ObservableCollection<MaterialRow> ignoredRows =
                 Field<ObservableCollection<MaterialRow>>(window, "_ignoredRows");
             TextBlock fileName = Field<TextBlock>(window, "_fileNameText");
+            Button fileButton = Field<Button>(window, "_fileButton");
             TextBlock folderName = Field<TextBlock>(window, "_folderNameText");
             Button mainTab = Field<Button>(window, "_mainTabButton");
             Button ignoreTab = Field<Button>(window, "_ignoreTabButton");
@@ -316,7 +317,8 @@ internal static class UiSmoke
 
             Check(rows.Count == 29, "ui: first-run opens the sample and renders 29 rows");
             Check(ignoredRows.Count == 0, "ui: first-run ignore queue is empty");
-            Check(fileName.Text == "material_list_2026-12-27_00.00.57.txt", "ui: active TXT filename is shown");
+            Check(fileName.Text == "示例投影" && object.Equals(fileButton.ToolTip, "material_list_2026-12-27_00.00.57.txt"),
+                "ui: selector shows projection title and only reveals TXT filename in its tooltip");
             Check(folderName.Text == "litematica", "ui: folder card shows selected folder name");
             Check(CheckedCount(window) == 0, "ui: first-run rows are unchecked");
             Check(object.Equals(mainTab.Tag, "active") && ignoreTab.IsEnabled && !object.Equals(ignoreTab.Tag, "active"),
@@ -615,7 +617,8 @@ internal static class UiSmoke
             List<MaterialFileEntry> files = Field<List<MaterialFileEntry>>(window, "_files");
             Check(files.Count == 2, "ui: choosing a folder finds both TXT files and ignores JSON");
             Check(files[0].FullPath == newer && files[1].FullPath == older, "ui: folder scan sorts newest modification first");
-            Check(fileName.Text == "b_newer.txt", "ui: newest TXT is selected automatically");
+            Check(fileName.Text == "示例投影" && object.Equals(fileButton.ToolTip, "b_newer.txt"),
+                "ui: newest projection title is selected automatically and filename stays in tooltip");
 
             // Build the real dropdown content without opening a desktop Popup, then choose
             // the second file through its actual option-button Click handler.
@@ -627,14 +630,17 @@ internal static class UiSmoke
             FlushDispatcher();
             List<Button> options = FindDescendants<Button>(popupRoot);
             Check(options.Count == 2, "ui: dropdown builds one option button per TXT");
-            Check(AutomationProperties.GetName(options[0]) == "选择材料清单 b_newer.txt" &&
-                  AutomationProperties.GetName(options[1]) == "选择材料清单 a_older.TXT",
-                "ui: dropdown options are ordered and labelled by filename");
+            Check(AutomationProperties.GetName(options[0]) == "选择投影 示例投影" &&
+                  AutomationProperties.GetName(options[1]) == "选择投影 示例投影" &&
+                  object.Equals(options[0].ToolTip, "b_newer.txt") &&
+                  object.Equals(options[1].ToolTip, "a_older.TXT"),
+                "ui: dropdown shows projection titles and reveals TXT filenames only in option tooltips");
             RenderElement(popupRoot, Path.Combine(outputDirectory, "ui-files.png"),
                 (Brush)new BrushConverter().ConvertFromString("#F3EFE6"));
             ClickButton(window, options[1]);
             FlushDispatcher();
-            Check(fileName.Text == "a_older.TXT", "ui: selecting another TXT switches the displayed list");
+            Check(fileName.Text == "示例投影" && object.Equals(fileButton.ToolTip, "a_older.TXT"),
+                "ui: selecting another TXT switches projection/file tooltip and displayed list");
             Check(rows.Count == 29, "ui: second TXT loads its material rows");
             string movedName = rows[0].Name;
             ClickRow(window, rows[0]);
@@ -642,7 +648,9 @@ internal static class UiSmoke
                 "ui: row moves to tail and is persisted for the alternate TXT");
             Invoke(window, "OpenFolder", multi, older);
             FlushDispatcher();
-            Check(Field<TextBlock>(window, "_fileNameText").Text == "a_older.TXT", "ui: re-scan keeps the previously selected TXT");
+            Check(Field<TextBlock>(window, "_fileNameText").Text == "示例投影" &&
+                  object.Equals(fileButton.ToolTip, "a_older.TXT"),
+                "ui: re-scan keeps the previously selected TXT behind its projection title");
             Check(rows[rows.Count - 1].Name == movedName && rows[rows.Count - 1].IsChecked,
                 "ui: re-scan restores saved queue order and tick");
 
@@ -717,6 +725,8 @@ internal static class UiSmoke
             Check(Field<TextBlock>(window, "_emptyDesc").Text.IndexOf("没有找到可识别的材料行", StringComparison.Ordinal) >= 0,
                 "ui: parse error explains how to fix the TXT");
             Check(!ignoreTab.IsEnabled, "ui: ignore-list menu stays disabled for a malformed TXT");
+            Check(fileName.Text == "bad.txt" && object.Equals(fileButton.ToolTip, "bad.txt"),
+                "ui: unreadable TXT falls back to showing its real filename");
 
             app.Shutdown();
         }

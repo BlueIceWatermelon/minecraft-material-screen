@@ -392,12 +392,14 @@ namespace MaterialScreen
             _fileButton.IsEnabled = _files.Count > 0;
             if (hasCurrentFile)
             {
-                _fileNameText.Text = _currentFile.Name;
+                _fileNameText.Text = _parsed != null && !string.IsNullOrWhiteSpace(_parsed.Title)
+                    ? _parsed.Title
+                    : _currentFile.Name;
                 _fileNameText.Foreground = Palette.Ink;
                 _fileGlyphText.Foreground = Palette.Accent;
                 _fileGlyphText.Visibility = Visibility.Visible;
                 _chevronText.Visibility = Visibility.Visible;
-                _fileButton.ToolTip = "点击切换材料清单 · 当前：" + _currentFile.Name;
+                _fileButton.ToolTip = _currentFile.Name;
             }
             else
             {
@@ -1233,25 +1235,26 @@ namespace MaterialScreen
             {
                 MaterialFileEntry captured = entry;
                 bool active = _currentFile != null && PathEquals(entry.FullPath, _currentFile.FullPath);
+                FileDisplayInfo display = BuildFileDisplayInfo(entry);
                 Button option = new Button
                 {
                     Style = StyleOf("PopupOptionStyle"),
                     Margin = new Thickness(0, 1, 0, 1),
                     Background = active ? Palette.AccentSoft : Brushes.Transparent,
-                    ToolTip = entry.FullPath
+                    ToolTip = entry.Name
                 };
-                AutomationProperties.SetName(option, "选择材料清单 " + entry.Name);
+                AutomationProperties.SetName(option, "选择投影 " + display.Title);
 
                 Grid optionGrid = new Grid();
                 optionGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 optionGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 StackPanel textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                TextBlock nameText = MakeText(entry.Name, 12.2, active ? Palette.Accent : Palette.Ink, FontWeights.SemiBold, UiFont);
+                TextBlock nameText = MakeText(display.Title, 12.2, active ? Palette.Accent : Palette.Ink, FontWeights.SemiBold, UiFont);
                 nameText.TextTrimming = TextTrimming.CharacterEllipsis;
                 textStack.Children.Add(nameText);
 
-                TextBlock metaText = MakeText(BuildFileMeta(entry), 10.5, Palette.Muted, FontWeights.Normal, UiFont);
+                TextBlock metaText = MakeText(display.Meta, 10.5, Palette.Muted, FontWeights.Normal, UiFont);
                 metaText.Margin = new Thickness(0, 3, 0, 0);
                 metaText.TextTrimming = TextTrimming.CharacterEllipsis;
                 textStack.Children.Add(metaText);
@@ -1284,28 +1287,30 @@ namespace MaterialScreen
             return popup;
         }
 
-        private static string BuildFileMeta(MaterialFileEntry entry)
+        private sealed class FileDisplayInfo
         {
+            public string Title;
+            public string Meta;
+        }
+
+        private static FileDisplayInfo BuildFileDisplayInfo(MaterialFileEntry entry)
+        {
+            FileDisplayInfo info = new FileDisplayInfo();
             try
             {
                 ParsedMaterialList parsed = MaterialListParser.ParseFile(entry.FullPath);
-                string title = parsed.Title ?? string.Empty;
-                if (title.Length > 22)
-                {
-                    title = title.Substring(0, 21) + "…";
-                }
-
-                if (string.IsNullOrWhiteSpace(title))
-                {
-                    title = entry.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-                }
-
-                return title + "  ·  " + parsed.Items.Count.ToString(CultureInfo.InvariantCulture) + " 项";
+                info.Title = string.IsNullOrWhiteSpace(parsed.Title) ? entry.Name : parsed.Title.Trim();
+                info.Meta = parsed.Items.Count.ToString(CultureInfo.InvariantCulture) + " 项  ·  修改于 " +
+                            entry.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
             }
             catch
             {
-                return "暂时无法读取  ·  " + entry.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                info.Title = entry.Name;
+                info.Meta = "暂时无法读取  ·  修改于 " +
+                            entry.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
             }
+
+            return info;
         }
 
         private void CloseFilePopup()
