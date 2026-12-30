@@ -340,8 +340,12 @@ internal static class UiSmoke
 
             Button pinButton = Field<Button>(window, "_pinButton");
             Button headerUpdateButton = Field<Button>(window, "_refreshButton");
+            System.Windows.Shapes.Path pinIcon = Field<System.Windows.Shapes.Path>(window, "_pinIconPath");
             Check(!window.Topmost && pinButton.Tag == null,
                 "ui: new window starts without always-on-top");
+            Rect pinBounds = pinIcon.Data.Bounds;
+            Check(pinBounds.Height > pinBounds.Width && Math.Abs(pinBounds.Bottom - 15.35) < 0.01,
+                "ui: pin icon stands upright, taller than wide, with the needle at the bottom");
             Point pinAt = pinButton.TranslatePoint(new Point(0, 0), windowRoot);
             Point headerUpdateAt = headerUpdateButton.TranslatePoint(new Point(0, 0), windowRoot);
             Check(Math.Abs(pinAt.Y - headerUpdateAt.Y) < 0.5 && pinAt.X < headerUpdateAt.X &&

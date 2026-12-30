@@ -704,13 +704,13 @@ namespace MaterialScreen
         private void ApplyPinState()
         {
             Topmost = _state.Topmost;
-            if (_pinButton == null || _pinGlyphText == null)
+            if (_pinButton == null || _pinIconPath == null)
             {
                 return;
             }
 
             _pinButton.Tag = _state.Topmost ? "active" : null;
-            _pinGlyphText.Foreground = _state.Topmost ? Palette.Accent : Palette.InkSoft;
+            _pinIconPath.Fill = _state.Topmost ? Palette.Accent : Palette.InkSoft;
             _pinButton.ToolTip = _state.Topmost
                 ? "已固定在最前 · 点击取消固定"
                 : "固定在最前（窗口化或无边框全屏游戏时对照材料）";

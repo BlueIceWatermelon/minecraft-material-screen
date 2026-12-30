@@ -29,7 +29,6 @@ namespace MaterialScreen
         private const string GlyphError = "\uE783";
         private const string GlyphDocument = "\uE8A5";
         private const string GlyphEmptyFolder = "\uE838";
-        private const string GlyphPin = "\uE718";
 
         private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI");
         private static readonly FontFamily NumberFont = new FontFamily("Bahnschrift");
@@ -83,7 +82,7 @@ namespace MaterialScreen
         private bool _scrollMainToTail;
 
         private Button _pinButton;
-        private TextBlock _pinGlyphText;
+        private System.Windows.Shapes.Path _pinIconPath;
         private Button _refreshButton;
         private Border _navBar;
         private Button _mainTabButton;
@@ -340,11 +339,27 @@ namespace MaterialScreen
             Grid.SetColumn(titleStack, 1);
             header.Children.Add(titleStack);
 
-            _pinGlyphText = MakeGlyph(GlyphPin, 14.2, Palette.InkSoft);
+            // Upright thumbtack drawn as vector art: cap at the top, needle pointing down.
+            Geometry pinGeometry = Geometry.Parse(
+                "M 4.8,2.2 H 11.2 A 1.2,1.2 0 0 1 12.4,3.4 V 4.0 H 3.6 V 3.4 A 1.2,1.2 0 0 1 4.8,2.2 Z " +
+                "M 5.2,4.0 H 10.8 L 10.1,8.0 H 5.9 Z " +
+                "M 3.2,8.0 H 12.8 A 0.9,0.9 0 0 1 13.7,8.9 V 9.1 A 0.9,0.9 0 0 1 12.8,10.0 H 3.2 " +
+                "A 0.9,0.9 0 0 1 2.3,9.1 V 8.9 A 0.9,0.9 0 0 1 3.2,8.0 Z " +
+                "M 7.35,10.0 H 8.65 V 14.2 L 8.0,15.35 L 7.35,14.2 Z");
+            _pinIconPath = new System.Windows.Shapes.Path
+            {
+                Data = pinGeometry,
+                Width = 16,
+                Height = 16,
+                Stretch = Stretch.Uniform,
+                Fill = Palette.InkSoft,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
             _pinButton = new Button
             {
                 Style = StyleOf("PinButtonStyle"),
-                Content = _pinGlyphText,
+                Content = _pinIconPath,
                 Margin = new Thickness(0, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
