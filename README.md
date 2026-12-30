@@ -13,6 +13,7 @@
 - **下载成品**：[GitHub Releases](https://github.com/BlueIceWatermelon/minecraft-material-screen/releases/latest)
 - 下载 `MaterialScreen-v0.2.0.exe` 后双击就能用。Windows 10 / 11 单文件小程序，不需要安装，也不依赖 Python、Node.js 或联网，使用系统自带的 .NET Framework 4.8。
 - 第一次打开不会读取任何写死的本地路径：点“选择文件夹”，找到存放 Litematica 材料列表 TXT 的文件夹即可。
+- 第一次打开时还会自动在桌面创建一个“材料小屏”快捷方式；以后启动不会重复创建，手动删掉后也不会自己补回来。
 - 之后再打开会记住上次选的文件夹和 TXT。
 
 > 发布说明：`main` 会继续接收小调整，但只有明确说“发版”时才会创建新的 Release。最近一次 Release 还是 `v0.2.0`，可能比 `main` 旧一些；想直接用最新代码，可以按下面的“本地构建与测试”自己生成 EXE。
@@ -86,7 +87,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run-tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\run-ui-smoke.ps1
 ```
 
-当前测试结果：核心逻辑 **83 项通过**，界面与交互 **105 项通过**。测试覆盖首次启动无写死路径、文件夹与文件选择器同排、菜单在下方、表头与列表逐像素对齐、竖向图钉置顶和状态记忆、勾选移尾、忽略列表、更新排序以及刷新恢复等。
+当前测试结果：核心逻辑 **88 项通过**，界面与交互 **105 项通过**。测试覆盖首次启动无写死路径、首次启动创建桌面快捷方式且不覆盖已有快捷方式、文件夹与文件选择器同排、菜单在下方、表头与列表逐像素对齐、竖向图钉置顶和状态记忆、勾选移尾、忽略列表、更新排序以及刷新恢复等。
 
 应用图标由 `tools/make_icon.py` 生成；只有重新生成图标时才需要 Python 和 Pillow，`assets/app.ico` 已经放在项目里。
 
