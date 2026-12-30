@@ -166,6 +166,8 @@ namespace MaterialScreen
         public int Version { get; set; }
         public string LastFolder { get; set; }
         public string LastFile { get; set; }
+        // Runtime-only: always-on-top deliberately resets to false on every launch.
+        [System.Web.Script.Serialization.ScriptIgnore]
         public bool Topmost { get; set; }
         public bool ShortcutCreated { get; set; }
         public int PinHotkeyModifiers { get; set; }

@@ -31,7 +31,6 @@ namespace MaterialScreen
         private const string GlyphEmptyFolder = "\uE838";
         private const string GlyphSettings = "\uE713";
         private const string GlyphBack = "\uE72B";
-        private const string GlyphPictures = "\uE8B9";
 
         private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI");
         private static readonly FontFamily NumberFont = new FontFamily("Bahnschrift");
@@ -132,7 +131,7 @@ namespace MaterialScreen
         private Button _resetButton;
         private Button _settingsButton;
         private Button _textureButton;
-        private TextBlock _textureGlyphText;
+        private TextBlock _textureLabelText;
         private Grid _settingsOverlay;
         private Button _settingsBackButton;
         private Button _hotkeyCaptureButton;
@@ -168,6 +167,10 @@ namespace MaterialScreen
 
             InitializeWindow();
             BuildInterface();
+            _textureErrorNotifier = delegate(string message)
+            {
+                MessageBox.Show(this, message, "贴图加载出错", MessageBoxButton.OK, MessageBoxImage.Warning);
+            };
             UpdateTextureUi();
             ApplyPinState();
             LoadInitialState();
@@ -840,14 +843,14 @@ namespace MaterialScreen
             _settingsButton.Click += OnSettingsClick;
             AutomationProperties.SetName(_settingsButton, "打开设置");
 
-            _textureGlyphText = MakeGlyph(GlyphPictures, 14.2, Palette.InkSoft);
+            _textureLabelText = MakeText("显示贴图", 10.8, Palette.InkSoft, FontWeights.SemiBold, UiFont);
             _textureButton = new Button
             {
                 Style = StyleOf("LinkButtonStyle"),
-                Width = 26,
                 Height = 26,
-                Padding = new Thickness(0),
-                Content = _textureGlyphText,
+                MinWidth = 58,
+                Padding = new Thickness(8, 0, 8, 0),
+                Content = _textureLabelText,
                 ToolTip = "显示物品贴图（从本机 Minecraft 读取）",
                 VerticalAlignment = VerticalAlignment.Center
             };

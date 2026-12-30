@@ -57,6 +57,17 @@ internal static class UiSmoke
         return method.Invoke(target, arguments);
     }
 
+    private static void SetField(object target, string name, object value)
+    {
+        FieldInfo field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+        if (field == null)
+        {
+            throw new InvalidOperationException("Field not found: " + name);
+        }
+
+        field.SetValue(target, value);
+    }
+
     private static string Names(IEnumerable<MaterialRow> rows)
     {
         return string.Join(",", rows.Select(x => x.Name + (x.IsChecked ? "*" : "")).ToArray());
@@ -342,15 +353,17 @@ internal static class UiSmoke
             FrameworkElement windowRoot = (FrameworkElement)window.Content;
             Button settingsButton = Field<Button>(window, "_settingsButton");
             Button textureButton = Field<Button>(window, "_textureButton");
+            TextBlock textureLabel = Field<TextBlock>(window, "_textureLabelText");
             Point gearAt = settingsButton.TranslatePoint(new Point(0, 0), windowRoot);
             Point textureButtonAt = textureButton.TranslatePoint(new Point(0, 0), windowRoot);
             Check(Math.Abs(textureButtonAt.Y - gearAt.Y) < 0.5 && textureButtonAt.X > gearAt.X,
                 "ui: texture button sits directly to the right of the settings gear");
             Check(!Field<bool>(window, "_showTextures") && textureButton.Tag == null &&
                   ((SolidColorBrush)textureButton.Background).Color.A == 0 &&
+                  textureLabel.Text == "显示贴图" &&
                   rows.All(row => string.IsNullOrEmpty(row.IconPath)) &&
                   FindDescendant<Image>(firstContainer) == null,
-                "ui: textures are hidden by default, the button is not green and no icon files are requested");
+                "ui: textures are off by default, the text button is not green and no icon files are requested");
             TextBlock headerTotal = Field<TextBlock>(window, "_headerTotalText");
             TextBlock headerStack = Field<TextBlock>(window, "_headerStackText");
             TextBlock mainTotalText = FindDescendants<TextBlock>(firstContainer).First(x => x.Text == "1575");
@@ -364,7 +377,7 @@ internal static class UiSmoke
             Check(Field<bool>(window, "_showTextures") && object.Equals(textureButton.Tag, "active") &&
                   ((SolidColorBrush)textureButton.Background).Color.A > 0 &&
                   textureButton.ToolTip.ToString().IndexOf("隐藏", StringComparison.Ordinal) >= 0,
-                "ui: clicking the picture button turns it green and enables textures");
+                "ui: clicking the text button turns it green and enables textures");
             Check(rows.All(HasIconFile), "ui: every material row receives an icon file after textures are enabled");
             firstContainer = (DependencyObject)rowsList.ItemContainerGenerator.ContainerFromItem(rows[0]);
             Image firstRowIcon = FindDescendant<Image>(firstContainer);
@@ -382,7 +395,7 @@ internal static class UiSmoke
             Check(!Field<bool>(window, "_showTextures") && textureButton.Tag == null &&
                   ((SolidColorBrush)textureButton.Background).Color.A == 0 &&
                   FindDescendant<Image>(plainContainer) == null,
-                "ui: clicking the picture button again hides textures and clears its green state");
+                "ui: clicking the text button again hides textures and clears its green state");
             MainWindow reopenedWindow = new MainWindow();
             FlushDispatcher();
             ObservableCollection<MaterialRow> reopenedRows =
@@ -391,6 +404,19 @@ internal static class UiSmoke
                   Field<Button>(reopenedWindow, "_textureButton").Tag == null &&
                   reopenedRows.All(row => string.IsNullOrEmpty(row.IconPath)),
                 "ui: texture visibility is not remembered; a reopened window starts with textures off");
+            string textureWarning = null;
+            SetField(reopenedWindow, "_textureErrorNotifier", (Action<string>)delegate(string message)
+            {
+                textureWarning = message;
+            });
+            SetField(reopenedWindow, "_textureProvider", MinecraftTextureProvider.CreateForPaths(
+                null, null, Path.Combine(scratch, "no-minecraft-textures")));
+            ClickButton(reopenedWindow, Field<Button>(reopenedWindow, "_textureButton"));
+            FlushDispatcher();
+            Check(textureWarning != null &&
+                  textureWarning.IndexOf("版本过低", StringComparison.Ordinal) >= 0 &&
+                  textureWarning.IndexOf("占位图", StringComparison.Ordinal) >= 0,
+                "ui: texture loading errors show a warning that mentions an old game version and placeholders");
             ClickButton(window, textureButton);
 
             Button pinButton = Field<Button>(window, "_pinButton");
@@ -408,22 +434,24 @@ internal static class UiSmoke
                 "ui: pin button sits beside update button in the top-right header");
             ClickButton(window, pinButton);
             Check(window.Topmost && object.Equals(pinButton.Tag, "active") &&
-                  pinButton.ToolTip.ToString().IndexOf("取消固定", StringComparison.Ordinal) >= 0 &&
-                  Field<AppState>(window, "_state").Topmost,
-                "ui: clicking pin enables always-on-top, highlights button and stores preference");
+                  pinButton.ToolTip.ToString().IndexOf("取消固定", StringComparison.Ordinal) >= 0,
+                "ui: clicking pin enables always-on-top and highlights the button");
             Render(window, Path.Combine(outputDirectory, "ui-pinned.png"), clientWidth, clientHeight);
             ClickButton(window, pinButton);
             Check(!window.Topmost && pinButton.Tag == null &&
-                  !Field<AppState>(window, "_state").Topmost &&
                   pinButton.ToolTip.ToString().IndexOf("固定在最前", StringComparison.Ordinal) >= 0,
-                "ui: clicking pin again releases always-on-top and clears preference");
+                "ui: clicking pin again releases always-on-top");
             Invoke(window, "TogglePinFromHotkey");
-            bool hotkeyPinned = window.Topmost && object.Equals(pinButton.Tag, "active") &&
-                                Field<AppState>(window, "_state").Topmost;
+            bool hotkeyPinned = window.Topmost && object.Equals(pinButton.Tag, "active");
             Invoke(window, "TogglePinFromHotkey");
-            Check(hotkeyPinned && !window.Topmost && pinButton.Tag == null &&
-                  !Field<AppState>(window, "_state").Topmost,
+            Check(hotkeyPinned && !window.Topmost && pinButton.Tag == null,
                 "ui: first hotkey press shows and pins, second press unpins and dismisses");
+            ClickButton(window, pinButton);
+            MainWindow pinReloadWindow = new MainWindow();
+            FlushDispatcher();
+            Check(!pinReloadWindow.Topmost && Field<Button>(pinReloadWindow, "_pinButton").Tag == null,
+                "ui: always-on-top is not remembered; a fresh window always opens unpinned");
+            ClickButton(window, pinButton);
 
             Grid settingsOverlay = Field<Grid>(window, "_settingsOverlay");
             Check(settingsOverlay.Visibility == Visibility.Collapsed &&

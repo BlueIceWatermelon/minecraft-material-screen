@@ -31,6 +31,7 @@ namespace MaterialScreen
         private MinecraftTextureProvider _textureProvider;
         private string _textureProviderFolder;
         private bool _showTextures;
+        private Action<string> _textureErrorNotifier;
 
         protected override void OnSourceInitialized(EventArgs e)
         {
@@ -707,49 +708,110 @@ namespace MaterialScreen
             }
             catch
             {
-                _textureProvider = null;
+                try
+                {
+                    _textureProvider = MinecraftTextureProvider.CreateForPaths(
+                        null, null, Path.Combine(StateStore.ResolveDataDirectory(), "textures"));
+                }
+                catch
+                {
+                    _textureProvider = null;
+                }
             }
         }
 
         private void ApplyRowIcons()
         {
+            string ignoredError;
+            ApplyRowIcons(out ignoredError);
+        }
+
+        private int ApplyRowIcons(out string firstError)
+        {
+            firstError = null;
             if (!_showTextures || _textureProvider == null)
             {
-                return;
+                return 0;
             }
 
-            foreach (MaterialRow row in _rows)
+            string firstActiveError;
+            string firstIgnoredError;
+            int failed = ApplyRowIconsTo(_rows, out firstActiveError);
+            failed += ApplyRowIconsTo(_ignoredRows, out firstIgnoredError);
+            firstError = firstActiveError ?? firstIgnoredError;
+            return failed;
+        }
+
+        private int ApplyRowIconsTo(ObservableCollection<MaterialRow> rows, out string firstError)
+        {
+            firstError = null;
+            int failed = 0;
+            foreach (MaterialRow row in rows)
             {
-                row.IconPath = _textureProvider.GetIconUri(row.Name);
+                string uri;
+                string error;
+                if (_textureProvider.TryGetIconUri(row.Name, out uri, out error))
+                {
+                    row.IconPath = uri;
+                }
+                else
+                {
+                    row.IconPath = uri;
+                    failed++;
+                    if (firstError == null)
+                    {
+                        firstError = error;
+                    }
+                }
             }
 
-            foreach (MaterialRow row in _ignoredRows)
-            {
-                row.IconPath = _textureProvider.GetIconUri(row.Name);
-            }
+            return failed;
         }
 
         private void OnTextureToggleClick(object sender, RoutedEventArgs e)
         {
             _showTextures = !_showTextures;
+            int failed = 0;
+            string firstError = null;
             if (_showTextures)
             {
-                ApplyRowIcons();
+                if (_textureProvider == null)
+                {
+                    failed = _rows.Count + _ignoredRows.Count;
+                    firstError = "没有找到本机 Minecraft 的客户端资源。";
+                }
+                else
+                {
+                    failed = ApplyRowIcons(out firstError);
+                }
             }
 
             UpdateTextureUi();
+            if (_showTextures && failed > 0 && _textureErrorNotifier != null)
+            {
+                string message =
+                    "读取本机 Minecraft 贴图时遇到错误，可能是游戏版本过低或资源格式不兼容导致的。";
+                if (!string.IsNullOrWhiteSpace(firstError))
+                {
+                    message += "\n\n具体信息：" + firstError;
+                }
+
+                message += "\n\n有 " + failed.ToString(CultureInfo.InvariantCulture) +
+                           " 个物品没有读到贴图，会先用占位图显示。";
+                _textureErrorNotifier(message);
+            }
         }
 
         private void UpdateTextureUi()
         {
-            if (_textureButton == null || _textureGlyphText == null)
+            if (_textureButton == null || _textureLabelText == null)
             {
                 return;
             }
 
             _textureButton.Background = _showTextures ? Palette.TextureActive : Brushes.Transparent;
             _textureButton.Tag = _showTextures ? "active" : null;
-            _textureGlyphText.Foreground = _showTextures ? Palette.Accent : Palette.InkSoft;
+            _textureLabelText.Foreground = _showTextures ? Palette.Accent : Palette.InkSoft;
             _textureButton.ToolTip = _showTextures
                 ? "隐藏物品贴图"
                 : "显示物品贴图（从本机 Minecraft 读取）";
@@ -870,7 +932,6 @@ namespace MaterialScreen
         {
             _state.Topmost = !_state.Topmost;
             ApplyPinState();
-            SaveStateSafe();
         }
 
         private void TogglePinFromHotkey()
@@ -883,7 +944,6 @@ namespace MaterialScreen
             {
                 _state.Topmost = false;
                 ApplyPinState();
-                SaveStateSafe();
                 if (hasWindow)
                 {
                     WindowState = WindowState.Minimized;
@@ -894,7 +954,6 @@ namespace MaterialScreen
 
             _state.Topmost = true;
             ApplyPinState();
-            SaveStateSafe();
 
             // The hotkey only fires after a window handle exists. The guard keeps the
             // headless UI smoke tests from creating a real on-screen window.

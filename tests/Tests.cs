@@ -366,7 +366,7 @@ internal static class Tests
             AppState loaded = new StateStore(scratch).Load();
             Eq(state.LastFolder, loaded.LastFolder, "state: last folder round-trips");
             Eq(state.LastFile, loaded.LastFile, "state: last file round-trips");
-            Check(loaded.Topmost, "state: always-on-top preference round-trips");
+            Check(!loaded.Topmost, "state: always-on-top is runtime-only and never persisted");
             Check(loaded.ShortcutCreated, "state: first-run shortcut flag round-trips");
             Eq(0x4D, loaded.PinHotkeyKey, "state: custom pin hotkey round-trips");
             Eq((int)HotkeyConfig.ControlModifier, loaded.PinHotkeyModifiers,
@@ -388,7 +388,6 @@ internal static class Tests
                 "state: v0.1 progress without Ignored upgrades safely");
             Eq("B,A", string.Join(",", legacyProgress.Queue.ToArray()), "state: legacy queue preserved");
             Eq(2, legacy.Version, "state: legacy state upgraded in memory");
-            Check(!legacy.Topmost, "state: legacy state defaults to not always-on-top");
             Check(!legacy.ShortcutCreated, "state: legacy state still needs its first shortcut");
             Eq(HotkeyConfig.DefaultVirtualKey, legacy.PinHotkeyKey,
                 "state: legacy state defaults to the backtick pin hotkey");
