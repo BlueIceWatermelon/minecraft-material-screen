@@ -1,0 +1,347 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Text;
+using MaterialScreen;
+
+internal static class Tests
+{
+    private static int _passed;
+    private static int _failed;
+
+    private static void Check(bool condition, string name)
+    {
+        if (condition)
+        {
+            _passed++;
+            Console.WriteLine("PASS  " + name);
+        }
+        else
+        {
+            _failed++;
+            Console.WriteLine("FAIL  " + name);
+        }
+    }
+
+    private static void Eq(object expected, object actual, string name)
+    {
+        bool equal = object.Equals(expected, actual);
+        if (!equal)
+        {
+            Console.WriteLine("      expected: " + (expected ?? "<null>") + " | actual: " + (actual ?? "<null>"));
+        }
+
+        Check(equal, name);
+    }
+
+    private static void Throws<T>(Action action, string name) where T : Exception
+    {
+        try
+        {
+            action();
+            Check(false, name + " (no exception)");
+        }
+        catch (T)
+        {
+            Check(true, name);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("      unexpected: " + ex.GetType().Name + ": " + ex.Message);
+            Check(false, name + " (wrong exception type)");
+        }
+    }
+
+    private static int Main(string[] args)
+    {
+        try
+        {
+            string fixture = args.Length > 0
+                ? args[0]
+                : Path.Combine(Environment.CurrentDirectory, @"tests\fixtures\material_list_sample.txt");
+            TestParser(fixture);
+            TestFormatting();
+            TestQueue();
+            TestRestoreAndMerge();
+            TestIgnoreWorkflow();
+            TestPersistence();
+            TestScanner();
+        }
+        catch (Exception ex)
+        {
+            _failed++;
+            Console.WriteLine("UNHANDLED  " + ex);
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("Result: " + _passed + " passed, " + _failed + " failed");
+        return _failed == 0 ? 0 : 1;
+    }
+
+    private static void TestParser(string fixture)
+    {
+        ParsedMaterialList parsed = MaterialListParser.ParseFile(fixture);
+        Eq(29, parsed.Items.Count, "sample: 29 material rows");
+        Eq("示例投影", parsed.Title, "sample: title extracted from header");
+        Eq("平滑石头台阶", parsed.Items[0].Name, "sample: first item name");
+        Eq(1575L, parsed.Items[0].Total, "sample: first item total");
+        Eq(1250L, parsed.Items.Single(x => x.Name == "脚手架").Total, "sample: scaffolding total");
+        Eq(105L, parsed.Items.Single(x => x.Name == "石砖楼梯").Total, "sample: stone brick stairs total");
+        Eq("雕刻南瓜", parsed.Items[28].Name, "sample: last item name");
+        Eq(1L, parsed.Items[28].Total, "sample: last item total");
+
+        string[] lines =
+        {
+            "+------+-------+",
+            "| 放置原理图'测试农场'的材料列表 |",
+            "+------+-------+",
+            "| Item | Total | Missing |",
+            "+------+-------+",
+            "| 石头 | 1,575 | 0 |",
+            "| 石头 | 25 | 0 |",
+            "| 沙子 | 64 | 0 |",
+            "+------+-------+"
+        };
+        ParsedMaterialList custom = MaterialListParser.ParseLines(lines, "fallback");
+        Eq("测试农场", custom.Title, "parser: title quoted part");
+        Eq(2, custom.Items.Count, "parser: repeated names aggregate");
+        Eq(1600L, custom.Items[0].Total, "parser: aggregate totals and thousands comma");
+        Eq("沙子", custom.Items[1].Name, "parser: next item preserved");
+
+        ParsedMaterialList curly = MaterialListParser.ParseLines(new[]
+        {
+            "| 放置原理图“你好世界”的材料列表 |",
+            "| 圆石 | 3 |"
+        }, "fallback");
+        Eq("你好世界", curly.Title, "parser: curly quote title");
+
+        Throws<MaterialListParseException>(delegate
+        {
+            MaterialListParser.ParseLines(new[] { "just some notes", "not a material table" }, "notes");
+        }, "parser: malformed text gives clear error");
+    }
+
+    private static void TestFormatting()
+    {
+        Eq("2x64+2", MaterialQueue.FormatBoxes(130), "boxes: 130 -> 2x64+2");
+        Eq("24x64+39", MaterialQueue.FormatBoxes(1575), "boxes: 1575 -> 24x64+39");
+        Eq("19x64+34", MaterialQueue.FormatBoxes(1250), "boxes: 1250 -> 19x64+34");
+        Eq("1x64+41", MaterialQueue.FormatBoxes(105), "boxes: 105 -> 1x64+41");
+        Eq("1x64", MaterialQueue.FormatBoxes(64), "boxes: exact stack omits +0");
+        Eq("2x64", MaterialQueue.FormatBoxes(128), "boxes: multiple exact stacks");
+        Eq("63", MaterialQueue.FormatBoxes(63), "boxes: below one stack");
+        Eq("4", MaterialQueue.FormatBoxes(4), "boxes: single digits");
+        Eq("0", MaterialQueue.FormatBoxes(0), "boxes: zero");
+    }
+
+    private static ParsedMaterialList FourItems()
+    {
+        ParsedMaterialList parsed = new ParsedMaterialList();
+        parsed.Title = "Queue test";
+        parsed.Items.Add(new MaterialItem("A", 130));
+        parsed.Items.Add(new MaterialItem("B", 64));
+        parsed.Items.Add(new MaterialItem("C", 4));
+        parsed.Items.Add(new MaterialItem("D", 1));
+        return parsed;
+    }
+
+    private static string Names(IEnumerable<MaterialRow> rows)
+    {
+        return string.Join(",", rows.Select(x => x.Name + (x.IsChecked ? "*" : "")).ToArray());
+    }
+
+    private static void TestQueue()
+    {
+        ParsedMaterialList parsed = FourItems();
+        ObservableCollection<MaterialRow> rows = MaterialQueue.BuildRows(parsed, null);
+        Eq("A,B,C,D", Names(rows), "queue: initial order follows TXT");
+        Check(MaterialQueue.MatchesSourceOrder(rows, parsed), "queue: fresh list matches source");
+
+        MaterialRow a = rows[0];
+        MaterialQueue.ToggleAndMoveToEnd(rows, a);
+        Eq("B,C,D,A*", Names(rows), "queue: checking A moves it to absolute tail");
+        Eq(4, rows.Count, "queue: count preserved after check");
+        Check(!MaterialQueue.MatchesSourceOrder(rows, parsed), "queue: reordered list differs from source");
+
+        MaterialRow c = rows.Single(x => x.Name == "C");
+        MaterialQueue.ToggleAndMoveToEnd(rows, c);
+        Eq("B,D,A*,C*", Names(rows), "queue: checking C appends behind already checked rows");
+
+        MaterialQueue.ToggleAndMoveToEnd(rows, a);
+        Eq("B,D,C*,A", Names(rows), "queue: unchecking A moves it to tail and clears its tick");
+
+        MaterialQueue.ToggleAndMoveToEnd(rows, a);
+        Eq("B,D,C*,A*", Names(rows), "queue: row can re-enter the tail again");
+
+        MaterialQueue.ToggleAndMoveToEnd(rows, rows[rows.Count - 1]);
+        Eq("B,D,C*,A", Names(rows), "queue: toggling the tail element keeps it at the tail");
+        Eq(4, rows.Select(x => x.Name).Distinct().Count(), "queue: no element lost or duplicated");
+
+        ObservableCollection<MaterialRow> fresh = MaterialQueue.BuildFreshRows(parsed);
+        Eq("A,B,C,D", Names(fresh), "queue: fresh rebuild restores original order and clears ticks");
+    }
+
+    private static void TestRestoreAndMerge()
+    {
+        ParsedMaterialList before = new ParsedMaterialList();
+        before.Items.Add(new MaterialItem("A", 10));
+        before.Items.Add(new MaterialItem("B", 20));
+        before.Items.Add(new MaterialItem("C", 30));
+        before.Items.Add(new MaterialItem("D", 40));
+
+        FileProgress saved = new FileProgress();
+        saved.Queue = new List<string> { "D", "B", "A", "C", "removed" };
+        saved.Checked = new List<string> { "B" };
+        saved.Ignored = new List<string> { "C", "missing" };
+
+        ParsedMaterialList after = new ParsedMaterialList();
+        after.Items.Add(new MaterialItem("A", 11));
+        after.Items.Add(new MaterialItem("B", 22));
+        after.Items.Add(new MaterialItem("C", 33));
+        after.Items.Add(new MaterialItem("E", 130));
+        after.Items.Add(new MaterialItem("D", 44));
+        after.Items.Add(new MaterialItem("F", 1));
+
+        ObservableCollection<MaterialRow> ignoredRows;
+        ObservableCollection<MaterialRow> rows = MaterialQueue.BuildQueues(after, saved, out ignoredRows);
+        Eq("D,B*,A,E,F", Names(rows), "restore: saved order kept, removed dropped, new items appended");
+        Eq(22L, rows.Single(x => x.Name == "B").Total, "restore: quantity refreshed from newly parsed TXT");
+        Eq(44L, rows.Single(x => x.Name == "D").Total, "restore: reordered item still receives current total");
+        Eq("2x64+2", rows.Single(x => x.Name == "E").BoxText, "restore: new row gets computed box text");
+        Eq("C", Names(ignoredRows), "restore: ignored names are excluded from active and rebuilt separately");
+        Eq(33L, ignoredRows[0].Total, "restore: ignored row receives refreshed quantity");
+        Check(!ignoredRows[0].IsChecked, "restore: ignored row never inherits a completed mark");
+    }
+
+    private static void TestIgnoreWorkflow()
+    {
+        ParsedMaterialList parsed = FourItems();
+        ObservableCollection<MaterialRow> ignoredRows;
+        ObservableCollection<MaterialRow> rows = MaterialQueue.BuildQueues(parsed, null, out ignoredRows);
+        MaterialRow a = rows[0];
+        MaterialRow b = rows[1];
+        MaterialRow c = rows[2];
+        MaterialRow d = rows[3];
+
+        MaterialQueue.ToggleAndMoveToEnd(rows, a);
+        Eq("B,C,D,A*", Names(rows), "ignore: setup checks A at the tail");
+        Check(MaterialQueue.IgnoreRow(rows, ignoredRows, d), "ignore: active row can be ignored");
+        Eq("B,C,A*", Names(rows), "ignore: ignored row leaves the active queue");
+        Eq("D", Names(ignoredRows), "ignore: ignored row is appended to ignored queue");
+
+        Check(MaterialQueue.IgnoreRow(rows, ignoredRows, a), "ignore: a checked row can also be ignored");
+        Check(!a.IsChecked, "ignore: ignoring a checked row clears its completed mark");
+        Eq("D,A", Names(ignoredRows), "ignore: later ignored row goes to ignored tail");
+        Eq("B,C", Names(rows), "ignore: remaining active rows keep their order");
+
+        Check(MaterialQueue.RestoreIgnoredRow(ignoredRows, rows, d, true),
+            "ignore: circle action restores an ignored row");
+        Eq("B,C,D*", Names(rows), "ignore: checked return appends behind existing checked rows");
+        Eq("A", Names(ignoredRows), "ignore: checked row leaves the ignored queue");
+
+        Check(MaterialQueue.RestoreIgnoredRow(ignoredRows, rows, a, false),
+            "ignore: cancel-ignore action restores an ignored row");
+        Eq("B,C,D*,A", Names(rows), "ignore: cancel-ignore appends behind the absolute tail without a tick");
+        Eq(0, ignoredRows.Count, "ignore: ignored queue empties after both restore paths");
+        Eq(4, rows.Select(x => x.Name).Distinct().Count(), "ignore: all four elements remain unique");
+
+        ObservableCollection<MaterialRow> ignoredAgain;
+        ObservableCollection<MaterialRow> fresh = MaterialQueue.BuildQueues(parsed, null, out ignoredAgain);
+        Check(MaterialQueue.MatchesSourceState(fresh, ignoredAgain, parsed), "ignore: fresh state matches source");
+        MaterialQueue.IgnoreRow(fresh, ignoredAgain, fresh[1]);
+        Check(!MaterialQueue.MatchesSourceState(fresh, ignoredAgain, parsed),
+            "ignore: state with any ignored item differs from source");
+    }
+
+    private static void TestPersistence()
+    {
+        string scratch = Path.Combine(Path.GetTempPath(), "MaterialScreen-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(scratch);
+            StateStore store = new StateStore(scratch);
+            AppState state = new AppState();
+            state.LastFolder = @"C:\Minecraft\config\litematica";
+            state.LastFile = state.LastFolder + @"\material_list_test.txt";
+            FileProgress progress = new FileProgress();
+            progress.Queue = new List<string> { "脚手架", "平滑石头台阶" };
+            progress.Checked = new List<string> { "平滑石头台阶" };
+            progress.Ignored = new List<string> { "铁轨", "漏斗" };
+            state.Files[StateStore.PathKey(state.LastFile)] = progress;
+
+            store.Save(state);
+            Check(File.Exists(store.StateFilePath), "state: file written");
+            Check(!File.Exists(store.StateFilePath + ".tmp"), "state: temp file cleaned up atomically");
+
+            AppState loaded = new StateStore(scratch).Load();
+            Eq(state.LastFolder, loaded.LastFolder, "state: last folder round-trips");
+            Eq(state.LastFile, loaded.LastFile, "state: last file round-trips");
+            FileProgress restored = loaded.Files[StateStore.PathKey(state.LastFile)];
+            Check(restored != null, "state: progress entry found case-insensitively");
+            Eq("脚手架,平滑石头台阶", string.Join(",", restored.Queue.ToArray()), "state: queue order round-trips");
+            Eq("平滑石头台阶", string.Join(",", restored.Checked.ToArray()), "state: checked flags round-trip");
+            Eq("铁轨,漏斗", string.Join(",", restored.Ignored.ToArray()), "state: ignored queue round-trips");
+            Eq(2, loaded.Version, "state: new saves use schema version 2");
+
+            // A real v0.1 document has no Ignored property. It must still restore cleanly.
+            File.WriteAllText(store.StateFilePath,
+                "{\"Version\":1,\"Files\":{\"c:\\\\x\\\\a.txt\":{\"Queue\":[\"B\",\"A\"],\"Checked\":[\"B\"]}}}",
+                Encoding.UTF8);
+            AppState legacy = new StateStore(scratch).Load();
+            FileProgress legacyProgress = legacy.Files["c:\\x\\a.txt"];
+            Check(legacyProgress != null && legacyProgress.Ignored != null && legacyProgress.Ignored.Count == 0,
+                "state: v0.1 progress without Ignored upgrades safely");
+            Eq("B,A", string.Join(",", legacyProgress.Queue.ToArray()), "state: legacy queue preserved");
+            Eq(2, legacy.Version, "state: legacy state upgraded in memory");
+
+            File.WriteAllText(store.StateFilePath, "{ this is not json", Encoding.UTF8);
+            AppState bad = new StateStore(scratch).Load();
+            Check(bad != null && bad.Files != null && bad.Files.Count == 0, "state: corrupt file falls back safely");
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, true);
+            }
+        }
+    }
+
+    private static void TestScanner()
+    {
+        string scratch = Path.Combine(Path.GetTempPath(), "MaterialScreen-scan-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(scratch);
+            string newest = Path.Combine(scratch, "newest.TXT");
+            string older = Path.Combine(scratch, "older.txt");
+            File.WriteAllText(newest, "newest", Encoding.UTF8);
+            File.WriteAllText(older, "older", Encoding.UTF8);
+            File.WriteAllText(Path.Combine(scratch, "ignore.txtx"), "nope", Encoding.UTF8);
+            File.WriteAllText(Path.Combine(scratch, "ignore.json"), "{}", Encoding.UTF8);
+            string nested = Path.Combine(scratch, "nested");
+            Directory.CreateDirectory(nested);
+            File.WriteAllText(Path.Combine(nested, "deep.txt"), "nope", Encoding.UTF8);
+            File.SetLastWriteTimeUtc(newest, new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc));
+            File.SetLastWriteTimeUtc(older, new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+
+            List<MaterialFileEntry> files = MaterialFileScanner.FindTxtFiles(scratch);
+            Eq(2, files.Count, "scanner: only top-level .txt files are returned");
+            Eq("newest.TXT", files[0].Name, "scanner: newest modified first");
+            Eq("older.txt", files[1].Name, "scanner: second file follows by modified date");
+            Throws<DirectoryNotFoundException>(delegate
+            {
+                MaterialFileScanner.FindTxtFiles(Path.Combine(scratch, "missing"));
+            }, "scanner: missing folder gives friendly error type");
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, true);
+            }
+        }
+    }
+}

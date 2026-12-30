@@ -1,0 +1,861 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+
+namespace MaterialScreen
+{
+    public sealed partial class MainWindow : Window
+    {
+        private const string GlyphRefresh = "\uE72C";
+        private const string GlyphFolder = "\uE8B7";
+        private const string GlyphFile = "\uE8A5";
+        private const string GlyphChevronDown = "\uE70D";
+        private const string GlyphCheck = "\uE73E";
+        private const string GlyphError = "\uE783";
+        private const string GlyphDocument = "\uE8A5";
+        private const string GlyphEmptyFolder = "\uE838";
+
+        private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI");
+        private static readonly FontFamily NumberFont = new FontFamily("Bahnschrift");
+        private static readonly FontFamily IconFont = new FontFamily("Segoe MDL2 Assets");
+
+        private static class Palette
+        {
+            public static readonly SolidColorBrush Canvas = Make("#F3EFE6");
+            public static readonly SolidColorBrush Surface = Make("#FFFDF8");
+            public static readonly SolidColorBrush SurfaceHover = Make("#FCFAF4");
+            public static readonly SolidColorBrush Ink = Make("#203028");
+            public static readonly SolidColorBrush InkSoft = Make("#3A4A41");
+            public static readonly SolidColorBrush Muted = Make("#7B8278");
+            public static readonly SolidColorBrush Faint = Make("#999B91");
+            public static readonly SolidColorBrush Border = Make("#E5DED1");
+            public static readonly SolidColorBrush Accent = Make("#2F6B54");
+            public static readonly SolidColorBrush AccentSoft = Make("#EDF4EE");
+            public static readonly SolidColorBrush PaleTrack = Make("#E6DFD2");
+            public static readonly SolidColorBrush NavTrack = Make("#E9E3D8");
+            public static readonly SolidColorBrush NavBadge = Make("#DCD5C8");
+            public static readonly SolidColorBrush IgnoredSurface = Make("#F8F4EB");
+            public static readonly SolidColorBrush IgnoredSoft = Make("#F2ECE1");
+            public static readonly SolidColorBrush IgnoredText = Make("#766B5B");
+            public static readonly SolidColorBrush WarmSoft = Make("#F2EADF");
+            public static readonly SolidColorBrush WarmText = Make("#785A3E");
+            public static readonly SolidColorBrush Cream = Make("#FFF8EA");
+            public static readonly SolidColorBrush SageBright = Make("#93BBA2");
+            public static readonly SolidColorBrush Error = Make("#A2543D");
+            public static readonly SolidColorBrush ErrorSoft = Make("#F6EAE3");
+            public static readonly SolidColorBrush WarningText = Make("#9A4F38");
+
+            private static SolidColorBrush Make(string hex)
+            {
+                SolidColorBrush brush = (SolidColorBrush)new BrushConverter().ConvertFromString(hex);
+                brush.Freeze();
+                return brush;
+            }
+        }
+
+        private readonly StateStore _store;
+        private readonly AppState _state;
+        private readonly ObservableCollection<MaterialRow> _rows;
+        private readonly ObservableCollection<MaterialRow> _ignoredRows;
+        private List<MaterialFileEntry> _files;
+        private MaterialFileEntry _currentFile;
+        private ParsedMaterialList _parsed;
+        private string _folder;
+        private EmptyKind _emptyKind;
+        private bool _saveFailed;
+        private bool _showIgnored;
+        private bool _scrollMainToTail;
+
+        private Button _refreshButton;
+        private Border _navBar;
+        private Button _mainTabButton;
+        private Button _ignoreTabButton;
+        private TextBlock _mainTabTitle;
+        private TextBlock _ignoreTabTitle;
+        private Border _mainTabBadge;
+        private Border _ignoreTabBadge;
+        private TextBlock _mainTabBadgeText;
+        private TextBlock _ignoreTabBadgeText;
+        private Border _folderCard;
+        private TextBlock _folderGlyphText;
+        private TextBlock _folderNameText;
+        private TextBlock _folderPathText;
+        private Button _folderButton;
+        private Button _fileButton;
+        private TextBlock _fileGlyphText;
+        private TextBlock _fileNameText;
+        private TextBlock _chevronText;
+        private Grid _progressPanel;
+        private TextBlock _progressSummary;
+        private TextBlock _percentText;
+        private ProgressBar _progressBar;
+        private Grid _ignoreSummaryPanel;
+        private TextBlock _ignoreSummary;
+        private Border _columnHeader;
+        private Grid _listHost;
+        private ScrollViewer _rowsScroll;
+        private ItemsControl _rowsList;
+        private ScrollViewer _ignoredScroll;
+        private ItemsControl _ignoredList;
+        private StackPanel _emptyState;
+        private Border _emptyIconBadge;
+        private TextBlock _emptyGlyph;
+        private TextBlock _emptyTitle;
+        private TextBlock _emptyDesc;
+        private Button _emptyButton;
+        private TextBlock _hintText;
+        private Button _resetButton;
+        private Grid _confirmOverlay;
+        private Button _confirmResetButton;
+        private Button _confirmCancelButton;
+        private Popup _filePopup;
+
+        private enum EmptyKind
+        {
+            None,
+            NoFolder,
+            NoTxt,
+            ScanError,
+            ParseError,
+            MainEmpty,
+            IgnoreEmpty
+        }
+
+        public MainWindow()
+        {
+            Resources = LoadUiResources();
+            _store = new StateStore();
+            _state = _store.Load();
+            _rows = new ObservableCollection<MaterialRow>();
+            _ignoredRows = new ObservableCollection<MaterialRow>();
+            _files = new List<MaterialFileEntry>();
+
+            InitializeWindow();
+            BuildInterface();
+            LoadInitialState();
+        }
+
+        private static ResourceDictionary LoadUiResources()
+        {
+            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("MaterialScreen.UI.xaml"))
+            {
+                if (stream == null)
+                {
+                    throw new InvalidOperationException("找不到界面资源 MaterialScreen.UI.xaml。");
+                }
+
+                using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                {
+                    return (ResourceDictionary)XamlReader.Parse(reader.ReadToEnd());
+                }
+            }
+        }
+
+        private void InitializeWindow()
+        {
+            Title = "材料小屏";
+            Width = 490;
+            Height = 840;
+            MinWidth = 460;
+            MinHeight = 660;
+            Background = Palette.Canvas;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            UseLayoutRounding = true;
+            SnapsToDevicePixels = true;
+            FontFamily = UiFont;
+            FontSize = 13;
+            TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+
+            try
+            {
+                string exePath = Assembly.GetExecutingAssembly().Location;
+                using (System.Drawing.Icon icon = System.Drawing.Icon.ExtractAssociatedIcon(exePath))
+                {
+                    if (icon != null)
+                    {
+                        Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                            icon.Handle,
+                            Int32Rect.Empty,
+                            BitmapSizeOptions.FromEmptyOptions());
+                    }
+                }
+            }
+            catch
+            {
+                // The window still works if Windows cannot extract the associated icon.
+            }
+
+            PreviewKeyDown += OnWindowPreviewKeyDown;
+            PreviewMouseDown += OnWindowPreviewMouseDown;
+            Deactivated += OnWindowDeactivated;
+        }
+
+        private Style StyleOf(string key)
+        {
+            return (Style)FindResource(key);
+        }
+
+        private static TextBlock MakeText(string text, double size, Brush color, FontWeight weight, FontFamily family)
+        {
+            TextBlock block = new TextBlock
+            {
+                Text = text,
+                FontSize = size,
+                Foreground = color,
+                FontWeight = weight,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            if (family != null)
+            {
+                block.FontFamily = family;
+            }
+
+            return block;
+        }
+
+        private static TextBlock MakeGlyph(string code, double size, Brush color)
+        {
+            return new TextBlock
+            {
+                Text = code,
+                FontFamily = IconFont,
+                FontSize = size,
+                Foreground = color,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+
+        private void BuildInterface()
+        {
+            Grid shell = new Grid();
+            Grid main = new Grid { Margin = new Thickness(24, 18, 24, 12) };
+
+            for (int i = 0; i < 8; i++)
+            {
+                main.RowDefinitions.Add(new RowDefinition
+                {
+                    Height = i == 6 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto
+                });
+            }
+
+            shell.Children.Add(main);
+            main.Children.Add(BuildHeader());
+            main.Children.Add(BuildNavigation());
+            main.Children.Add(BuildFolderCard());
+            main.Children.Add(BuildFileRow());
+            main.Children.Add(BuildSummaryHost());
+            main.Children.Add(BuildColumnHeader());
+            main.Children.Add(BuildListHost());
+            main.Children.Add(BuildFooter());
+
+            for (int i = 0; i < main.Children.Count; i++)
+            {
+                Grid.SetRow(main.Children[i], i);
+            }
+
+            _confirmOverlay = BuildConfirmOverlay();
+            Panel.SetZIndex(_confirmOverlay, 20);
+            shell.Children.Add(_confirmOverlay);
+            Content = shell;
+        }
+
+        private Grid BuildHeader()
+        {
+            Grid header = new Grid
+            {
+                Height = 42,
+                Margin = new Thickness(0, 0, 0, 2)
+            };
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Grid mark = new Grid { Width = 38, Height = 38 };
+            mark.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(12),
+                Background = Palette.Ink
+            });
+            Canvas art = new Canvas { Width = 38, Height = 38 };
+            art.Children.Add(MakeBar(8, 12, 13, 3, Palette.Cream, 1.0));
+            art.Children.Add(MakeBar(8, 18, 10, 3, Palette.Cream, 0.66));
+            art.Children.Add(MakeBar(8, 24, 7, 3, Palette.Cream, 0.40));
+            art.Children.Add(new Border
+            {
+                Width = 14,
+                Height = 14,
+                CornerRadius = new CornerRadius(7),
+                Background = Palette.SageBright
+            });
+            Canvas.SetLeft(art.Children[art.Children.Count - 1], 18);
+            Canvas.SetTop(art.Children[art.Children.Count - 1], 18);
+            System.Windows.Shapes.Path tick = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 2.2,6.2 L 5,9 L 10.2,3.4"),
+                Stroke = Palette.Cream,
+                StrokeThickness = 1.8,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            };
+            Canvas.SetLeft(tick, 20.9);
+            Canvas.SetTop(tick, 21.9);
+            art.Children.Add(tick);
+            mark.Children.Add(art);
+            Grid.SetColumn(mark, 0);
+            header.Children.Add(mark);
+
+            StackPanel titleStack = new StackPanel
+            {
+                Margin = new Thickness(11, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            titleStack.Children.Add(MakeText("材料小屏", 19.5, Palette.Ink, FontWeights.Bold, UiFont));
+            TextBlock subtitle = MakeText("LITEMATICA  ·  材料队列", 9.3, Palette.Faint, FontWeights.SemiBold, UiFont);
+            subtitle.Margin = new Thickness(1, 2, 0, 0);
+            titleStack.Children.Add(subtitle);
+            Grid.SetColumn(titleStack, 1);
+            header.Children.Add(titleStack);
+
+            _refreshButton = new Button
+            {
+                Style = StyleOf("IconButtonStyle"),
+                Content = MakeGlyph(GlyphRefresh, 14.5, Palette.InkSoft),
+                ToolTip = "重新扫描文件夹并刷新清单（保留勾选、忽略和队列顺序）",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _refreshButton.Click += OnRefreshClick;
+            AutomationProperties.SetName(_refreshButton, "刷新材料文件夹");
+            Grid.SetColumn(_refreshButton, 2);
+            header.Children.Add(_refreshButton);
+            return header;
+        }
+
+        private static Border MakeBar(double left, double top, double width, double height, Brush brush, double opacity)
+        {
+            Border bar = new Border
+            {
+                Width = width,
+                Height = height,
+                CornerRadius = new CornerRadius(height / 2.0),
+                Background = brush,
+                Opacity = opacity
+            };
+            Canvas.SetLeft(bar, left);
+            Canvas.SetTop(bar, top);
+            return bar;
+        }
+
+        private Border BuildNavigation()
+        {
+            _navBar = new Border
+            {
+                Height = 38,
+                Margin = new Thickness(0, 10, 0, 0),
+                Padding = new Thickness(3),
+                CornerRadius = new CornerRadius(12),
+                Background = Palette.NavTrack,
+                SnapsToDevicePixels = true
+            };
+            Grid grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            _mainTabButton = new Button
+            {
+                Style = StyleOf("NavTabButtonStyle"),
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            _mainTabButton.Click += OnMainTabClick;
+            AutomationProperties.SetName(_mainTabButton, "材料清单菜单");
+            _mainTabTitle = MakeText("材料清单", 11.8, Palette.Ink, FontWeights.SemiBold, UiFont);
+            _mainTabBadge = new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(6, 1, 6, 1),
+                Margin = new Thickness(6, 0, 0, 0),
+                MinWidth = 20,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _mainTabBadgeText = MakeText("0", 10.2, Palette.Accent, FontWeights.SemiBold, NumberFont);
+            _mainTabBadgeText.HorizontalAlignment = HorizontalAlignment.Center;
+            _mainTabBadge.Child = _mainTabBadgeText;
+            StackPanel mainContent = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            mainContent.Children.Add(_mainTabTitle);
+            mainContent.Children.Add(_mainTabBadge);
+            _mainTabButton.Content = mainContent;
+            Grid.SetColumn(_mainTabButton, 0);
+            grid.Children.Add(_mainTabButton);
+
+            _ignoreTabButton = new Button
+            {
+                Style = StyleOf("NavTabButtonStyle"),
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            _ignoreTabButton.Click += OnIgnoreTabClick;
+            AutomationProperties.SetName(_ignoreTabButton, "忽略列表菜单");
+            _ignoreTabTitle = MakeText("忽略列表", 11.8, Palette.Muted, FontWeights.SemiBold, UiFont);
+            _ignoreTabBadge = new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(6, 1, 6, 1),
+                Margin = new Thickness(6, 0, 0, 0),
+                MinWidth = 20,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _ignoreTabBadgeText = MakeText("0", 10.2, Palette.IgnoredText, FontWeights.SemiBold, NumberFont);
+            _ignoreTabBadgeText.HorizontalAlignment = HorizontalAlignment.Center;
+            _ignoreTabBadge.Child = _ignoreTabBadgeText;
+            StackPanel ignoreContent = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            ignoreContent.Children.Add(_ignoreTabTitle);
+            ignoreContent.Children.Add(_ignoreTabBadge);
+            _ignoreTabButton.Content = ignoreContent;
+            Grid.SetColumn(_ignoreTabButton, 1);
+            grid.Children.Add(_ignoreTabButton);
+
+            _navBar.Child = grid;
+            return _navBar;
+        }
+
+        private Border BuildFolderCard()
+        {
+            _folderCard = new Border
+            {
+                Background = Palette.Surface,
+                BorderBrush = Palette.Border,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(16),
+                Padding = new Thickness(14, 10, 10, 10),
+                Margin = new Thickness(0, 12, 0, 0),
+                SnapsToDevicePixels = true
+            };
+            Grid grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            Grid nameLine = new Grid();
+            nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            _folderGlyphText = MakeGlyph(GlyphFolder, 14.5, Palette.Accent);
+            _folderGlyphText.Margin = new Thickness(0, 0, 7, 0);
+            _folderGlyphText.HorizontalAlignment = HorizontalAlignment.Left;
+            Grid.SetColumn(_folderGlyphText, 0);
+            nameLine.Children.Add(_folderGlyphText);
+
+            _folderNameText = MakeText(string.Empty, 13.5, Palette.Ink, FontWeights.SemiBold, UiFont);
+            _folderNameText.TextTrimming = TextTrimming.CharacterEllipsis;
+            Grid.SetColumn(_folderNameText, 1);
+            nameLine.Children.Add(_folderNameText);
+            info.Children.Add(nameLine);
+
+            _folderPathText = MakeText(string.Empty, 10.5, Palette.Muted, FontWeights.Normal, UiFont);
+            _folderPathText.Margin = new Thickness(21, 2, 0, 0);
+            _folderPathText.TextTrimming = TextTrimming.CharacterEllipsis;
+            info.Children.Add(_folderPathText);
+            Grid.SetColumn(info, 0);
+            grid.Children.Add(info);
+
+            _folderButton = new Button
+            {
+                Style = StyleOf("SecondaryButtonStyle"),
+                Content = "选择文件夹",
+                MinWidth = 88,
+                Height = 34,
+                Padding = new Thickness(12, 0, 12, 0),
+                Margin = new Thickness(12, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _folderButton.Click += OnChooseFolderClick;
+            AutomationProperties.SetName(_folderButton, "选择材料列表所在文件夹");
+            Grid.SetColumn(_folderButton, 1);
+            grid.Children.Add(_folderButton);
+
+            _folderCard.Child = grid;
+            return _folderCard;
+        }
+
+        private Grid BuildFileRow()
+        {
+            Grid row = new Grid
+            {
+                Height = 42,
+                Margin = new Thickness(0, 12, 0, 0)
+            };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            TextBlock label = MakeText("当前文件", 11.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            label.Margin = new Thickness(0, 0, 12, 0);
+            Grid.SetColumn(label, 0);
+            row.Children.Add(label);
+
+            _fileButton = new Button
+            {
+                Style = StyleOf("SelectorButtonStyle"),
+                Height = 42,
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = "展开这个文件夹里的 TXT 材料清单"
+            };
+            _fileButton.Click += OnFileButtonClick;
+            AutomationProperties.SetName(_fileButton, "选择 TXT 材料清单");
+
+            Grid content = new Grid();
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _fileGlyphText = MakeGlyph(GlyphFile, 14, Palette.Accent);
+            _fileGlyphText.Margin = new Thickness(0, 0, 9, 0);
+            Grid.SetColumn(_fileGlyphText, 0);
+            content.Children.Add(_fileGlyphText);
+
+            _fileNameText = MakeText(string.Empty, 12.5, Palette.Ink, FontWeights.SemiBold, UiFont);
+            _fileNameText.TextTrimming = TextTrimming.CharacterEllipsis;
+            Grid.SetColumn(_fileNameText, 1);
+            content.Children.Add(_fileNameText);
+
+            _chevronText = MakeGlyph(GlyphChevronDown, 9.5, Palette.Muted);
+            _chevronText.Margin = new Thickness(9, 0, 0, 0);
+            Grid.SetColumn(_chevronText, 2);
+            content.Children.Add(_chevronText);
+
+            _fileButton.Content = content;
+            Grid.SetColumn(_fileButton, 1);
+            row.Children.Add(_fileButton);
+            return row;
+        }
+
+        private Grid BuildProgress()
+        {
+            Grid panel = new Grid { Margin = new Thickness(0, 12, 0, 8) };
+            _progressPanel = panel;
+            panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            Grid labels = new Grid();
+            labels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            labels.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _progressSummary = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(_progressSummary, 0);
+            labels.Children.Add(_progressSummary);
+
+            _percentText = MakeText("—", 12, Palette.Accent, FontWeights.SemiBold, NumberFont);
+            _percentText.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetColumn(_percentText, 1);
+            labels.Children.Add(_percentText);
+            Grid.SetRow(labels, 0);
+            panel.Children.Add(labels);
+
+            _progressBar = new ProgressBar
+            {
+                Style = StyleOf("FlatProgressBarStyle"),
+                Minimum = 0,
+                Maximum = 1,
+                Value = 0,
+                Margin = new Thickness(0, 6, 0, 0)
+            };
+            Grid.SetRow(_progressBar, 1);
+            panel.Children.Add(_progressBar);
+            return panel;
+        }
+
+        private Grid BuildSummaryHost()
+        {
+            Grid host = new Grid();
+            host.Children.Add(BuildProgress());
+            _ignoreSummaryPanel = BuildIgnoreSummary();
+            _ignoreSummaryPanel.Visibility = Visibility.Collapsed;
+            host.Children.Add(_ignoreSummaryPanel);
+            return host;
+        }
+
+        private Grid BuildIgnoreSummary()
+        {
+            Grid panel = new Grid { Margin = new Thickness(0, 12, 0, 8) };
+            panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _ignoreSummary = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetRow(_ignoreSummary, 0);
+            panel.Children.Add(_ignoreSummary);
+            Border rule = new Border
+            {
+                Height = 1,
+                Background = Palette.Border,
+                Margin = new Thickness(0, 9, 0, 0)
+            };
+            Grid.SetRow(rule, 1);
+            panel.Children.Add(rule);
+            return panel;
+        }
+
+        private Border BuildColumnHeader()
+        {
+            _columnHeader = new Border
+            {
+                Height = 22,
+                Padding = new Thickness(15, 0, 10, 0),
+                Margin = new Thickness(0, 0, 8, 6),
+                Background = Brushes.Transparent
+            };
+            Grid grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+
+            TextBlock name = MakeText("物品", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            name.HorizontalAlignment = HorizontalAlignment.Left;
+            Grid.SetColumn(name, 0);
+            grid.Children.Add(name);
+
+            TextBlock total = MakeText("需求总数", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            total.HorizontalAlignment = HorizontalAlignment.Right;
+            total.Margin = new Thickness(0, 0, 2, 0);
+            Grid.SetColumn(total, 1);
+            grid.Children.Add(total);
+
+            TextBlock boxes = MakeText("盒数", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            boxes.HorizontalAlignment = HorizontalAlignment.Right;
+            boxes.Margin = new Thickness(0, 0, 12, 0);
+            boxes.ToolTip = "按 64 个/盒换算：满盒数 x64 + 余数";
+            Grid.SetColumn(boxes, 2);
+            grid.Children.Add(boxes);
+
+            _columnHeader.Child = grid;
+            return _columnHeader;
+        }
+
+        private Grid BuildListHost()
+        {
+            _listHost = new Grid();
+            _rowsScroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                PanningMode = PanningMode.VerticalOnly,
+                Focusable = false
+            };
+
+            Style scrollBarBase = StyleOf("ThinScrollBarStyle");
+            _rowsScroll.Resources.Add(typeof(ScrollBar), new Style(typeof(ScrollBar), scrollBarBase));
+
+            _rowsList = new ItemsControl
+            {
+                ItemsSource = _rows,
+                ItemTemplate = (DataTemplate)FindResource("MaterialRowTemplate"),
+                Focusable = false
+            };
+            _rowsList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnMainRowButtonClick));
+            _rowsScroll.Content = _rowsList;
+            _listHost.Children.Add(_rowsScroll);
+
+            _ignoredScroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                PanningMode = PanningMode.VerticalOnly,
+                Focusable = false,
+                Visibility = Visibility.Collapsed
+            };
+            _ignoredScroll.Resources.Add(typeof(ScrollBar), new Style(typeof(ScrollBar), scrollBarBase));
+            _ignoredList = new ItemsControl
+            {
+                ItemsSource = _ignoredRows,
+                ItemTemplate = (DataTemplate)FindResource("IgnoredRowTemplate"),
+                Focusable = false
+            };
+            _ignoredList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnIgnoredRowButtonClick));
+            _ignoredScroll.Content = _ignoredList;
+            _listHost.Children.Add(_ignoredScroll);
+
+            _emptyState = new StackPanel
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 12, 10),
+                Visibility = Visibility.Collapsed
+            };
+
+            _emptyIconBadge = new Border
+            {
+                Width = 64,
+                Height = 64,
+                CornerRadius = new CornerRadius(22),
+                Background = Palette.AccentSoft,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            _emptyGlyph = MakeGlyph(GlyphEmptyFolder, 26, Palette.Accent);
+            _emptyIconBadge.Child = _emptyGlyph;
+            _emptyState.Children.Add(_emptyIconBadge);
+
+            _emptyTitle = MakeText(string.Empty, 15.5, Palette.Ink, FontWeights.SemiBold, UiFont);
+            _emptyTitle.HorizontalAlignment = HorizontalAlignment.Center;
+            _emptyTitle.Margin = new Thickness(0, 15, 0, 0);
+            _emptyState.Children.Add(_emptyTitle);
+
+            _emptyDesc = MakeText(string.Empty, 12, Palette.Muted, FontWeights.Normal, UiFont);
+            _emptyDesc.HorizontalAlignment = HorizontalAlignment.Center;
+            _emptyDesc.TextAlignment = TextAlignment.Center;
+            _emptyDesc.TextWrapping = TextWrapping.Wrap;
+            _emptyDesc.LineHeight = 20;
+            _emptyDesc.MaxWidth = 330;
+            _emptyDesc.Margin = new Thickness(0, 6, 0, 0);
+            _emptyState.Children.Add(_emptyDesc);
+
+            _emptyButton = new Button
+            {
+                Style = StyleOf("PrimaryButtonStyle"),
+                Content = "选择文件夹",
+                Padding = new Thickness(20, 10, 20, 10),
+                Margin = new Thickness(0, 17, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            _emptyButton.Click += OnEmptyActionClick;
+            _emptyState.Children.Add(_emptyButton);
+
+            _listHost.Children.Add(_emptyState);
+            return _listHost;
+        }
+
+        private Grid BuildFooter()
+        {
+            Grid footer = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _hintText = MakeText("点圆圈打勾并排到队尾；再点一次取消，也会重新排队。", 10.8, Palette.Muted, FontWeights.Normal, UiFont);
+            _hintText.TextWrapping = TextWrapping.Wrap;
+            _hintText.LineHeight = 17;
+            _hintText.Margin = new Thickness(0, 0, 8, 0);
+            _hintText.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(_hintText, 0);
+            footer.Children.Add(_hintText);
+
+            _resetButton = new Button
+            {
+                Style = StyleOf("LinkButtonStyle"),
+                Content = "重置队列",
+                ToolTip = "清除所有勾选和忽略项，并恢复材料表原始顺序",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _resetButton.Click += OnResetClick;
+            Grid.SetColumn(_resetButton, 1);
+            footer.Children.Add(_resetButton);
+            return footer;
+        }
+
+        private Grid BuildConfirmOverlay()
+        {
+            Grid overlay = new Grid
+            {
+                Background = (SolidColorBrush)new BrushConverter().ConvertFromString("#991D2A23"),
+                Visibility = Visibility.Collapsed
+            };
+            overlay.MouseLeftButtonDown += OnConfirmOverlayMouseDown;
+            overlay.SizeChanged += delegate(object sender, SizeChangedEventArgs e)
+            {
+                double width = Math.Min(330, Math.Max(280, e.NewSize.Width - 48));
+                overlay.Tag = width;
+                if (overlay.Children.Count > 0 && overlay.Children[0] is Grid)
+                {
+                    ((Grid)overlay.Children[0]).Width = width + 20;
+                }
+            };
+
+            Grid cardHost = new Grid
+            {
+                Width = 350,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(16, 0, 16, 0)
+            };
+            cardHost.Children.Add(new Border
+            {
+                Background = Palette.Surface,
+                CornerRadius = new CornerRadius(18),
+                Margin = new Thickness(0),
+                Effect = new DropShadowEffect
+                {
+                    BlurRadius = 32,
+                    ShadowDepth = 8,
+                    Direction = 270,
+                    Opacity = 0.25,
+                    Color = (Color)ColorConverter.ConvertFromString("#1B2A23")
+                }
+            });
+
+            Border card = new Border
+            {
+                Background = Palette.Surface,
+                BorderBrush = Palette.Border,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(18),
+                Padding = new Thickness(22, 20, 22, 18)
+            };
+            StackPanel stack = new StackPanel();
+            stack.Children.Add(MakeText("重置这份清单？", 16.5, Palette.Ink, FontWeights.Bold, UiFont));
+            TextBlock desc = MakeText("会清除所有勾选和忽略项，并恢复材料表里的原始顺序。", 12, Palette.Muted, FontWeights.Normal, UiFont);
+            desc.TextWrapping = TextWrapping.Wrap;
+            desc.LineHeight = 20;
+            desc.Margin = new Thickness(0, 8, 0, 0);
+            stack.Children.Add(desc);
+
+            StackPanel buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 18, 0, 0)
+            };
+            _confirmCancelButton = new Button
+            {
+                Style = StyleOf("SecondaryButtonStyle"),
+                Content = "取消",
+                MinWidth = 74,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            _confirmCancelButton.Click += OnConfirmCancelClick;
+            buttons.Children.Add(_confirmCancelButton);
+
+            _confirmResetButton = new Button
+            {
+                Style = StyleOf("PrimaryButtonStyle"),
+                Content = "重置",
+                MinWidth = 78
+            };
+            _confirmResetButton.Click += OnConfirmResetClick;
+            buttons.Children.Add(_confirmResetButton);
+            stack.Children.Add(buttons);
+
+            card.Child = stack;
+            cardHost.Children.Add(card);
+            overlay.Children.Add(cardHost);
+            return overlay;
+        }
+    }
+}

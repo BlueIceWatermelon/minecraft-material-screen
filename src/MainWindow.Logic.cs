@@ -1,0 +1,1114 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+using System.Windows.Threading;
+
+namespace MaterialScreen
+{
+    public sealed partial class MainWindow
+    {
+        private string _saveErrorDetail;
+
+        private void LoadInitialState()
+        {
+            string folder = _state.LastFolder;
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                _folder = null;
+                ShowNoFolderState();
+                UpdateChrome();
+                return;
+            }
+
+            if (!Directory.Exists(folder))
+            {
+                _folder = folder;
+                _files.Clear();
+                _currentFile = null;
+                _parsed = null;
+                _rows.Clear();
+                ShowEmpty(EmptyKind.ScanError, "找不到这个文件夹",
+                    "它可能已被移动或删除，请重新选择材料列表所在文件夹。");
+                UpdateChrome();
+                return;
+            }
+
+            OpenFolder(folder, _state.LastFile);
+        }
+
+        private void OpenFolder(string folder, string preferredFile)
+        {
+            CloseFilePopup();
+            _folder = folder;
+            _state.LastFolder = folder;
+
+            try
+            {
+                _files = MaterialFileScanner.FindTxtFiles(folder);
+            }
+            catch (Exception ex)
+            {
+                _files = new System.Collections.Generic.List<MaterialFileEntry>();
+                _currentFile = null;
+                _parsed = null;
+                _rows.Clear();
+                _state.LastFile = null;
+                ShowEmpty(EmptyKind.ScanError, "无法读取这个文件夹", FriendlyScanError(ex));
+                UpdateChrome();
+                SaveStateSafe();
+                return;
+            }
+
+            MaterialFileEntry selected = FindFileByPath(_files, preferredFile);
+            if (selected == null && _files.Count > 0)
+            {
+                selected = _files[0];
+            }
+
+            if (selected == null)
+            {
+                _currentFile = null;
+                _parsed = null;
+                _rows.Clear();
+                _state.LastFile = null;
+                ShowEmpty(EmptyKind.NoTxt, "这个文件夹里没有 TXT 文件",
+                    "换一个文件夹，或把 Litematica 导出的材料列表放进来后点右上角刷新。");
+                UpdateChrome();
+                SaveStateSafe();
+                return;
+            }
+
+            SelectFile(selected, true);
+        }
+
+        private void SelectFile(MaterialFileEntry file, bool persist)
+        {
+            if (file == null)
+            {
+                return;
+            }
+
+            bool sameFile = _currentFile != null && PathEquals(_currentFile.FullPath, file.FullPath);
+            _currentFile = file;
+            _state.LastFile = file.FullPath;
+
+            try
+            {
+                ParsedMaterialList parsed = MaterialListParser.ParseFile(file.FullPath);
+                FileProgress saved = null;
+                _state.Files.TryGetValue(StateStore.PathKey(file.FullPath), out saved);
+                ObservableCollection<MaterialRow> restoredIgnored;
+                ObservableCollection<MaterialRow> restored =
+                    MaterialQueue.BuildQueues(parsed, saved, out restoredIgnored);
+                _parsed = parsed;
+                ReplaceRows(restored);
+                ReplaceIgnoredRows(restoredIgnored);
+                if (!sameFile)
+                {
+                    _showIgnored = false;
+                }
+
+                _scrollMainToTail = false;
+                ScrollRowsToTop();
+            }
+            catch (Exception ex)
+            {
+                _parsed = null;
+                _rows.Clear();
+                _ignoredRows.Clear();
+                _showIgnored = false;
+                ShowEmpty(EmptyKind.ParseError, "这份清单暂时读不出来", FriendlyParseError(ex));
+            }
+
+            UpdateChrome();
+            if (persist)
+            {
+                SaveStateSafe();
+            }
+        }
+
+        private void ReplaceRows(ObservableCollection<MaterialRow> rows)
+        {
+            _rows.Clear();
+            foreach (MaterialRow row in rows)
+            {
+                _rows.Add(row);
+            }
+        }
+
+        private void ReplaceIgnoredRows(ObservableCollection<MaterialRow> rows)
+        {
+            _ignoredRows.Clear();
+            foreach (MaterialRow row in rows)
+            {
+                _ignoredRows.Add(row);
+            }
+        }
+
+        private static MaterialFileEntry FindFileByPath(System.Collections.Generic.List<MaterialFileEntry> files, string path)
+        {
+            if (files == null || string.IsNullOrWhiteSpace(path))
+            {
+                return null;
+            }
+
+            foreach (MaterialFileEntry entry in files)
+            {
+                if (PathEquals(entry.FullPath, path))
+                {
+                    return entry;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool PathEquals(string left, string right)
+        {
+            if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
+            {
+                return false;
+            }
+
+            try
+            {
+                return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string FriendlyScanError(Exception ex)
+        {
+            if (ex is DirectoryNotFoundException)
+            {
+                return "找不到这个文件夹，它可能已被移动或删除。请重新选择。";
+            }
+
+            if (ex is UnauthorizedAccessException)
+            {
+                return "没有权限读取这个文件夹，请换一个位置。";
+            }
+
+            if (ex is IOException)
+            {
+                return "读取文件夹时出错：" + ex.Message;
+            }
+
+            return "读取文件夹时出错：" + ex.Message;
+        }
+
+        private static string FriendlyParseError(Exception ex)
+        {
+            if (ex is MaterialListParseException)
+            {
+                return ex.Message;
+            }
+
+            if (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+            {
+                return "文件可能已被移动或删除，请刷新文件夹后再试。";
+            }
+
+            if (ex is UnauthorizedAccessException)
+            {
+                return "没有权限读取这个文件，请检查文件是否被其他程序独占。";
+            }
+
+            if (ex is IOException)
+            {
+                return "读取文件时出错：" + ex.Message;
+            }
+
+            return "读取这份材料清单时出错：" + ex.Message;
+        }
+
+        private void ShowNoFolderState()
+        {
+            ShowEmpty(EmptyKind.NoFolder, "选一个材料文件夹",
+                "选中 Litematica 材料列表所在的文件夹，这里会自动找出里面的全部 TXT 文件。");
+        }
+
+        private void ShowEmpty(EmptyKind kind, string title, string description)
+        {
+            _showIgnored = false;
+            _scrollMainToTail = false;
+            _ignoredRows.Clear();
+            _ignoredScroll.Visibility = Visibility.Collapsed;
+            _progressPanel.Visibility = Visibility.Visible;
+            _ignoreSummaryPanel.Visibility = Visibility.Collapsed;
+            _rowsScroll.Visibility = Visibility.Collapsed;
+            _emptyState.Visibility = Visibility.Visible;
+            _columnHeader.Visibility = Visibility.Collapsed;
+            ConfigureEmpty(kind, title, description);
+        }
+
+        private void ConfigureEmpty(EmptyKind kind, string title, string description)
+        {
+            _emptyKind = kind;
+            _emptyTitle.Text = title;
+            _emptyDesc.Text = description;
+
+            switch (kind)
+            {
+                case EmptyKind.NoFolder:
+                    _emptyIconBadge.Background = Palette.AccentSoft;
+                    _emptyGlyph.Text = GlyphEmptyFolder;
+                    _emptyGlyph.Foreground = Palette.Accent;
+                    _emptyButton.Content = "选择文件夹";
+                    break;
+                case EmptyKind.NoTxt:
+                    _emptyIconBadge.Background = Palette.AccentSoft;
+                    _emptyGlyph.Text = GlyphDocument;
+                    _emptyGlyph.Foreground = Palette.Accent;
+                    _emptyButton.Content = "更换文件夹";
+                    break;
+                case EmptyKind.ScanError:
+                    _emptyIconBadge.Background = Palette.ErrorSoft;
+                    _emptyGlyph.Text = GlyphError;
+                    _emptyGlyph.Foreground = Palette.Error;
+                    _emptyButton.Content = "重新选择文件夹";
+                    break;
+                case EmptyKind.ParseError:
+                    _emptyIconBadge.Background = Palette.ErrorSoft;
+                    _emptyGlyph.Text = GlyphError;
+                    _emptyGlyph.Foreground = Palette.Error;
+                    _emptyButton.Content = "重新读取";
+                    break;
+                case EmptyKind.MainEmpty:
+                    _emptyIconBadge.Background = Palette.IgnoredSoft;
+                    _emptyGlyph.Text = GlyphEmptyFolder;
+                    _emptyGlyph.Foreground = Palette.IgnoredText;
+                    _emptyButton.Content = "查看忽略列表";
+                    break;
+                case EmptyKind.IgnoreEmpty:
+                    _emptyIconBadge.Background = Palette.IgnoredSoft;
+                    _emptyGlyph.Text = GlyphDocument;
+                    _emptyGlyph.Foreground = Palette.IgnoredText;
+                    _emptyButton.Content = "返回材料清单";
+                    break;
+            }
+        }
+
+        private void UpdateChrome()
+        {
+            // Folder card.
+            if (string.IsNullOrWhiteSpace(_folder))
+            {
+                _folderNameText.Text = "尚未选择文件夹";
+                _folderNameText.Foreground = Palette.InkSoft;
+                _folderPathText.Text = "选择包含 Litematica 材料列表的文件夹";
+                _folderPathText.ToolTip = null;
+                _folderGlyphText.Foreground = Palette.Faint;
+                _folderButton.Content = "选择文件夹";
+            }
+            else
+            {
+                _folderNameText.Text = GetFolderDisplayName(_folder);
+                _folderNameText.Foreground = Palette.Ink;
+                _folderPathText.Text = _folder;
+                _folderPathText.ToolTip = _folder;
+                _folderGlyphText.Foreground = Palette.Accent;
+                _folderButton.Content = "更换文件夹";
+            }
+
+            _refreshButton.IsEnabled = !string.IsNullOrWhiteSpace(_folder);
+            _refreshButton.ToolTip = _refreshButton.IsEnabled
+                ? "重新扫描文件夹并刷新清单（保留勾选、忽略和队列顺序）"
+                : "选择文件夹后可以刷新";
+
+            // File selector button.
+            bool hasCurrentFile = _currentFile != null;
+            _fileButton.IsEnabled = _files.Count > 0;
+            if (hasCurrentFile)
+            {
+                _fileNameText.Text = _currentFile.Name;
+                _fileNameText.Foreground = Palette.Ink;
+                _fileGlyphText.Foreground = Palette.Accent;
+                _fileGlyphText.Visibility = Visibility.Visible;
+                _chevronText.Visibility = Visibility.Visible;
+                _fileButton.ToolTip = "点击切换材料清单 · 当前：" + _currentFile.Name;
+            }
+            else
+            {
+                _fileNameText.Text = _files.Count == 0
+                    ? (string.IsNullOrWhiteSpace(_folder) ? "请先选择文件夹" : "这个文件夹里没有 TXT 文件")
+                    : "请选择材料清单";
+                _fileNameText.Foreground = Palette.Faint;
+                _fileGlyphText.Foreground = Palette.Faint;
+                _fileGlyphText.Visibility = Visibility.Collapsed;
+                _chevronText.Visibility = Visibility.Collapsed;
+                _fileButton.ToolTip = "暂无可选的 TXT 材料清单";
+            }
+
+            UpdateProgress();
+            UpdateNavigation();
+            UpdateListView();
+            UpdateHint();
+        }
+
+        private void UpdateNavigation()
+        {
+            int activeCount = _rows.Count;
+            int ignoredCount = _ignoredRows.Count;
+            bool loaded = _parsed != null;
+            bool mainActive = !loaded || !_showIgnored;
+            bool ignoreActive = loaded && _showIgnored;
+
+            _mainTabBadgeText.Text = activeCount.ToString(CultureInfo.InvariantCulture);
+            _ignoreTabBadgeText.Text = ignoredCount.ToString(CultureInfo.InvariantCulture);
+            _ignoreTabButton.IsEnabled = loaded;
+            _mainTabButton.Tag = mainActive ? "active" : null;
+            _ignoreTabButton.Tag = ignoreActive ? "active" : null;
+
+            _mainTabTitle.Foreground = mainActive ? Palette.Ink : Palette.Muted;
+            _ignoreTabTitle.Foreground = ignoreActive ? Palette.Ink : Palette.Muted;
+
+            _mainTabBadge.Background = mainActive ? Palette.AccentSoft : Palette.NavBadge;
+            _mainTabBadgeText.Foreground = mainActive ? Palette.Accent : Palette.Muted;
+            _ignoreTabBadge.Background = ignoreActive ? Palette.AccentSoft : Palette.NavBadge;
+            _ignoreTabBadgeText.Foreground = ignoreActive ? Palette.Accent : Palette.IgnoredText;
+
+            AutomationProperties.SetName(_mainTabButton,
+                "材料清单菜单，" + activeCount.ToString(CultureInfo.InvariantCulture) + " 项");
+            AutomationProperties.SetName(_ignoreTabButton,
+                "忽略列表菜单，" + ignoredCount.ToString(CultureInfo.InvariantCulture) + " 项");
+            UpdateIgnoreSummary(ignoredCount);
+        }
+
+        private void UpdateIgnoreSummary(int ignoredCount)
+        {
+            _ignoreSummary.Inlines.Clear();
+            _ignoreSummary.Inlines.Add(new Run("忽略中 ")
+            {
+                Foreground = Palette.Muted,
+                FontSize = 11.5,
+                FontFamily = UiFont
+            });
+            _ignoreSummary.Inlines.Add(new Run(ignoredCount.ToString(CultureInfo.InvariantCulture))
+            {
+                Foreground = Palette.Accent,
+                FontSize = 14,
+                FontFamily = NumberFont,
+                FontWeight = FontWeights.SemiBold
+            });
+            _ignoreSummary.Inlines.Add(new Run(" 项 · 不参与主列表进度")
+            {
+                Foreground = Palette.Muted,
+                FontSize = 11.5,
+                FontFamily = UiFont
+            });
+        }
+
+        private void UpdateListView()
+        {
+            if (_parsed == null)
+            {
+                return;
+            }
+
+            _progressPanel.Visibility = _showIgnored ? Visibility.Collapsed : Visibility.Visible;
+            _ignoreSummaryPanel.Visibility = _showIgnored ? Visibility.Visible : Visibility.Collapsed;
+
+            if (!_showIgnored)
+            {
+                _ignoredScroll.Visibility = Visibility.Collapsed;
+                if (_rows.Count > 0)
+                {
+                    _rowsScroll.Visibility = Visibility.Visible;
+                    _emptyState.Visibility = Visibility.Collapsed;
+                    _columnHeader.Visibility = Visibility.Visible;
+                    _emptyKind = EmptyKind.None;
+                }
+                else
+                {
+                    _rowsScroll.Visibility = Visibility.Collapsed;
+                    _emptyState.Visibility = Visibility.Visible;
+                    _columnHeader.Visibility = Visibility.Collapsed;
+                    ConfigureEmpty(EmptyKind.MainEmpty, "主列表里暂时没有材料",
+                        "全部材料都在忽略列表里。切换到忽略列表，打勾或取消忽略，把它们放回主队列末尾。");
+                }
+            }
+            else
+            {
+                _rowsScroll.Visibility = Visibility.Collapsed;
+                if (_ignoredRows.Count > 0)
+                {
+                    _ignoredScroll.Visibility = Visibility.Visible;
+                    _emptyState.Visibility = Visibility.Collapsed;
+                    _columnHeader.Visibility = Visibility.Visible;
+                    _emptyKind = EmptyKind.None;
+                }
+                else
+                {
+                    _ignoredScroll.Visibility = Visibility.Collapsed;
+                    _emptyState.Visibility = Visibility.Visible;
+                    _columnHeader.Visibility = Visibility.Collapsed;
+                    ConfigureEmpty(EmptyKind.IgnoreEmpty, "忽略列表是空的",
+                        "在主材料列表里点「忽略」，暂时不需要的材料就会放到这里，不再占用主队列。");
+                }
+            }
+        }
+
+        private void UpdateProgress()
+        {
+            int total = _rows.Count;
+            int checkedCount = 0;
+            foreach (MaterialRow row in _rows)
+            {
+                if (row.IsChecked)
+                {
+                    checkedCount++;
+                }
+            }
+
+            _progressSummary.Inlines.Clear();
+            if (total == 0)
+            {
+                bool allIgnored = _parsed != null && _ignoredRows.Count > 0;
+                _progressSummary.Inlines.Add(new Run(allIgnored ? "主队列为空" : "暂无材料")
+                {
+                    Foreground = Palette.Muted,
+                    FontSize = 11.5,
+                    FontFamily = UiFont
+                });
+                _percentText.Text = "—";
+                _percentText.Foreground = Palette.Faint;
+                _progressBar.Maximum = 1;
+                _progressBar.Value = 0;
+            }
+            else
+            {
+                _progressSummary.Inlines.Add(new Run("已完成 ")
+                {
+                    Foreground = Palette.Muted,
+                    FontSize = 11.5,
+                    FontFamily = UiFont
+                });
+                _progressSummary.Inlines.Add(new Run(checkedCount.ToString(CultureInfo.InvariantCulture))
+                {
+                    Foreground = Palette.Accent,
+                    FontSize = 14,
+                    FontFamily = NumberFont,
+                    FontWeight = FontWeights.SemiBold
+                });
+                _progressSummary.Inlines.Add(new Run(" / " + total.ToString(CultureInfo.InvariantCulture) + " 项")
+                {
+                    Foreground = Palette.Muted,
+                    FontSize = 11.5,
+                    FontFamily = UiFont
+                });
+                int percent = (int)Math.Round(checkedCount * 100.0 / total, MidpointRounding.AwayFromZero);
+                _percentText.Text = percent.ToString(CultureInfo.InvariantCulture) + "%";
+                _percentText.Foreground = Palette.Accent;
+                _progressBar.Maximum = total;
+                _progressBar.Value = checkedCount;
+            }
+
+            _resetButton.IsEnabled = _parsed != null &&
+                                     !MaterialQueue.MatchesSourceState(_rows, _ignoredRows, _parsed);
+            AutomationProperties.SetName(_progressBar,
+                total == 0 ? (_parsed != null && _ignoredRows.Count > 0 ? "完成进度：主队列为空" : "完成进度：暂无材料") :
+                "完成进度：" + checkedCount.ToString(CultureInfo.InvariantCulture) + " / " + total.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private void UpdateHint()
+        {
+            if (_saveFailed)
+            {
+                _hintText.Text = "进度未能保存到本机，请检查文件夹权限。";
+                _hintText.Foreground = Palette.WarningText;
+                _hintText.ToolTip = _saveErrorDetail;
+            }
+            else
+            {
+                _hintText.Text = _showIgnored
+                    ? "打勾：排到主列表队尾并变浅；取消忽略：原样排到队尾。"
+                    : "点圆圈打勾并排到队尾；再点一次取消，也会重新排队。";
+                _hintText.Foreground = Palette.Muted;
+                _hintText.ToolTip = null;
+            }
+        }
+
+        private static string GetFolderDisplayName(string folder)
+        {
+            string trimmed = folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string name = Path.GetFileName(trimmed);
+            return string.IsNullOrWhiteSpace(name) ? folder : name;
+        }
+
+        private void SaveStateSafe()
+        {
+            try
+            {
+                _store.Save(_state);
+                _saveFailed = false;
+                _saveErrorDetail = null;
+            }
+            catch (Exception ex)
+            {
+                _saveFailed = true;
+                _saveErrorDetail = ex.Message;
+            }
+
+            UpdateHint();
+        }
+
+        private void PersistProgress()
+        {
+            if (_currentFile == null || _parsed == null)
+            {
+                return;
+            }
+
+            FileProgress progress = new FileProgress();
+            foreach (MaterialRow row in _rows)
+            {
+                progress.Queue.Add(row.Name);
+                if (row.IsChecked)
+                {
+                    progress.Checked.Add(row.Name);
+                }
+            }
+
+            foreach (MaterialRow row in _ignoredRows)
+            {
+                progress.Ignored.Add(row.Name);
+            }
+
+            _state.Files[StateStore.PathKey(_currentFile.FullPath)] = progress;
+            SaveStateSafe();
+        }
+
+        private void ScrollRowsToTop()
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate
+            {
+                _rowsScroll.ScrollToTop();
+            }));
+        }
+
+        private void ScrollRowsToBottom()
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate
+            {
+                _rowsScroll.ScrollToEnd();
+            }));
+        }
+
+        // ---- Folder and file commands -------------------------------------------------
+
+        private void OnChooseFolderClick(object sender, RoutedEventArgs e)
+        {
+            ChooseFolder();
+        }
+
+        private void ChooseFolder()
+        {
+            CloseFilePopup();
+            HideConfirmReset(false);
+            try
+            {
+                string initial = !string.IsNullOrWhiteSpace(_folder) && Directory.Exists(_folder) ? _folder : null;
+                string chosen = FolderPicker.PickFolder(this, initial);
+                if (string.IsNullOrWhiteSpace(chosen))
+                {
+                    return;
+                }
+
+                string preferred = PathEquals(chosen, _folder) && _currentFile != null
+                    ? _currentFile.FullPath
+                    : null;
+                OpenFolder(chosen, preferred);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "无法打开文件夹选择窗口：\n" + ex.Message, "材料小屏",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void OnRefreshClick(object sender, RoutedEventArgs e)
+        {
+            RefreshCurrentFolder();
+        }
+
+        private void RefreshCurrentFolder()
+        {
+            if (string.IsNullOrWhiteSpace(_folder))
+            {
+                return;
+            }
+
+            string preferred = _currentFile != null ? _currentFile.FullPath : null;
+            OpenFolder(_folder, preferred);
+        }
+
+        private void OnEmptyActionClick(object sender, RoutedEventArgs e)
+        {
+            if (_emptyKind == EmptyKind.ParseError)
+            {
+                RefreshCurrentFolder();
+            }
+            else if (_emptyKind == EmptyKind.MainEmpty)
+            {
+                SwitchView(true);
+            }
+            else if (_emptyKind == EmptyKind.IgnoreEmpty)
+            {
+                SwitchView(false);
+            }
+            else
+            {
+                ChooseFolder();
+            }
+        }
+
+        private void OnMainTabClick(object sender, RoutedEventArgs e)
+        {
+            SwitchView(false);
+        }
+
+        private void OnIgnoreTabClick(object sender, RoutedEventArgs e)
+        {
+            SwitchView(true);
+        }
+
+        private void SwitchView(bool showIgnored)
+        {
+            if (showIgnored && _parsed == null)
+            {
+                return;
+            }
+
+            if (_showIgnored == showIgnored)
+            {
+                return;
+            }
+
+            CloseFilePopup();
+            _showIgnored = showIgnored;
+            UpdateNavigation();
+            UpdateListView();
+            UpdateHint();
+
+            if (!_showIgnored && _scrollMainToTail)
+            {
+                _scrollMainToTail = false;
+                ScrollRowsToBottom();
+            }
+        }
+
+        private void OnFileButtonClick(object sender, RoutedEventArgs e)
+        {
+            if (_files.Count == 0)
+            {
+                return;
+            }
+
+            if (_filePopup != null && _filePopup.IsOpen)
+            {
+                CloseFilePopup();
+                return;
+            }
+
+            ShowFilePopup();
+        }
+
+        private void ShowFilePopup()
+        {
+            Popup popup = CreateFilePopup();
+            popup.IsOpen = true;
+        }
+
+        private Popup CreateFilePopup()
+        {
+            double contentWidth = Math.Max(300, _fileButton.ActualWidth);
+            Popup popup = new Popup
+            {
+                PlacementTarget = _fileButton,
+                Placement = PlacementMode.Bottom,
+                VerticalOffset = 4,
+                HorizontalOffset = -16,
+                AllowsTransparency = true,
+                StaysOpen = true,
+                PopupAnimation = PopupAnimation.Fade,
+                Focusable = false
+            };
+
+            Grid root = new Grid
+            {
+                Width = contentWidth + 32,
+                Background = Brushes.Transparent
+            };
+
+            Border shadow = new Border
+            {
+                Background = Palette.Surface,
+                CornerRadius = new CornerRadius(14),
+                Margin = new Thickness(16, 0, 16, 16),
+                Effect = new DropShadowEffect
+                {
+                    BlurRadius = 24,
+                    ShadowDepth = 6,
+                    Direction = 270,
+                    Opacity = 0.20,
+                    Color = (Color)ColorConverter.ConvertFromString("#1B2A23")
+                }
+            };
+            root.Children.Add(shadow);
+
+            Border surface = new Border
+            {
+                Background = Palette.Surface,
+                BorderBrush = Palette.Border,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(6, 4, 6, 6),
+                Margin = new Thickness(16, 0, 16, 16),
+                Width = contentWidth
+            };
+            StackPanel body = new StackPanel();
+            TextBlock header = MakeText(
+                "共 " + _files.Count.ToString(CultureInfo.InvariantCulture) + " 份 TXT 清单 · 最近修改优先",
+                10.5, Palette.Muted, FontWeights.Normal, UiFont);
+            header.Margin = new Thickness(10, 6, 10, 6);
+            body.Children.Add(header);
+
+            ScrollViewer scroll = new ScrollViewer
+            {
+                MaxHeight = 276,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Focusable = false
+            };
+            scroll.Resources.Add(typeof(ScrollBar), new Style(typeof(ScrollBar), StyleOf("ThinScrollBarStyle")));
+            StackPanel options = new StackPanel();
+
+            foreach (MaterialFileEntry entry in _files)
+            {
+                MaterialFileEntry captured = entry;
+                bool active = _currentFile != null && PathEquals(entry.FullPath, _currentFile.FullPath);
+                Button option = new Button
+                {
+                    Style = StyleOf("PopupOptionStyle"),
+                    Margin = new Thickness(0, 1, 0, 1),
+                    Background = active ? Palette.AccentSoft : Brushes.Transparent,
+                    ToolTip = entry.FullPath
+                };
+                AutomationProperties.SetName(option, "选择材料清单 " + entry.Name);
+
+                Grid optionGrid = new Grid();
+                optionGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                optionGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                StackPanel textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                TextBlock nameText = MakeText(entry.Name, 12.2, active ? Palette.Accent : Palette.Ink, FontWeights.SemiBold, UiFont);
+                nameText.TextTrimming = TextTrimming.CharacterEllipsis;
+                textStack.Children.Add(nameText);
+
+                TextBlock metaText = MakeText(BuildFileMeta(entry), 10.5, Palette.Muted, FontWeights.Normal, UiFont);
+                metaText.Margin = new Thickness(0, 3, 0, 0);
+                metaText.TextTrimming = TextTrimming.CharacterEllipsis;
+                textStack.Children.Add(metaText);
+                Grid.SetColumn(textStack, 0);
+                optionGrid.Children.Add(textStack);
+
+                if (active)
+                {
+                    TextBlock activeCheck = MakeGlyph(GlyphCheck, 12, Palette.Accent);
+                    activeCheck.Margin = new Thickness(10, 0, 2, 0);
+                    Grid.SetColumn(activeCheck, 1);
+                    optionGrid.Children.Add(activeCheck);
+                }
+
+                option.Content = optionGrid;
+                option.Click += delegate
+                {
+                    CloseFilePopup();
+                    SelectFile(captured, true);
+                };
+                options.Children.Add(option);
+            }
+
+            scroll.Content = options;
+            body.Children.Add(scroll);
+            surface.Child = body;
+            root.Children.Add(surface);
+            popup.Child = root;
+            _filePopup = popup;
+            return popup;
+        }
+
+        private static string BuildFileMeta(MaterialFileEntry entry)
+        {
+            try
+            {
+                ParsedMaterialList parsed = MaterialListParser.ParseFile(entry.FullPath);
+                string title = parsed.Title ?? string.Empty;
+                if (title.Length > 22)
+                {
+                    title = title.Substring(0, 21) + "…";
+                }
+
+                if (string.IsNullOrWhiteSpace(title))
+                {
+                    title = entry.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                }
+
+                return title + "  ·  " + parsed.Items.Count.ToString(CultureInfo.InvariantCulture) + " 项";
+            }
+            catch
+            {
+                return "暂时无法读取  ·  " + entry.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            }
+        }
+
+        private void CloseFilePopup()
+        {
+            if (_filePopup != null && _filePopup.IsOpen)
+            {
+                _filePopup.IsOpen = false;
+            }
+        }
+
+        private void OnWindowPreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (_filePopup == null || !_filePopup.IsOpen)
+            {
+                return;
+            }
+
+            DependencyObject source = e.OriginalSource as DependencyObject;
+            if (source != null && IsDescendantOf(source, _fileButton))
+            {
+                return;
+            }
+
+            CloseFilePopup();
+        }
+
+        private static bool IsDescendantOf(DependencyObject source, DependencyObject ancestor)
+        {
+            DependencyObject current = source;
+            while (current != null)
+            {
+                if (ReferenceEquals(current, ancestor))
+                {
+                    return true;
+                }
+
+                if (current is Visual || current is System.Windows.Media.Media3D.Visual3D)
+                {
+                    current = VisualTreeHelper.GetParent(current);
+                }
+                else
+                {
+                    current = LogicalTreeHelper.GetParent(current);
+                }
+            }
+
+            return false;
+        }
+
+        private void OnWindowDeactivated(object sender, EventArgs e)
+        {
+            CloseFilePopup();
+        }
+
+        // ---- Queue interaction --------------------------------------------------------
+
+        private void OnMainRowButtonClick(object sender, RoutedEventArgs e)
+        {
+            ButtonBase button = FindAncestor<ButtonBase>(e.OriginalSource as DependencyObject);
+            if (button == null)
+            {
+                return;
+            }
+
+            MaterialRow row = button.DataContext as MaterialRow;
+            if (row == null || !_rows.Contains(row))
+            {
+                return;
+            }
+
+            string action = button.Tag as string;
+            if (action == "ignore")
+            {
+                if (MaterialQueue.IgnoreRow(_rows, _ignoredRows, row))
+                {
+                    PersistProgress();
+                    UpdateChrome();
+                }
+
+                return;
+            }
+
+            if (action != "toggle")
+            {
+                return;
+            }
+
+            MaterialQueue.ToggleAndMoveToEnd(_rows, row);
+            PersistProgress();
+            UpdateChrome();
+        }
+
+        private void OnIgnoredRowButtonClick(object sender, RoutedEventArgs e)
+        {
+            ButtonBase button = FindAncestor<ButtonBase>(e.OriginalSource as DependencyObject);
+            if (button == null)
+            {
+                return;
+            }
+
+            MaterialRow row = button.DataContext as MaterialRow;
+            string action = button.Tag as string;
+            if (row == null || !_ignoredRows.Contains(row))
+            {
+                return;
+            }
+
+            if (action != "restore-checked" && action != "restore-unchecked")
+            {
+                return;
+            }
+
+            bool asChecked = action == "restore-checked";
+            if (MaterialQueue.RestoreIgnoredRow(_ignoredRows, _rows, row, asChecked))
+            {
+                _scrollMainToTail = true;
+                PersistProgress();
+                UpdateChrome();
+            }
+        }
+
+        private static T FindAncestor<T>(DependencyObject source) where T : DependencyObject
+        {
+            DependencyObject current = source;
+            while (current != null && !(current is T))
+            {
+                if (current is Visual || current is System.Windows.Media.Media3D.Visual3D)
+                {
+                    current = VisualTreeHelper.GetParent(current);
+                }
+                else
+                {
+                    current = LogicalTreeHelper.GetParent(current);
+                }
+            }
+
+            return current as T;
+        }
+
+        // ---- Reset confirmation -------------------------------------------------------
+
+        private void OnResetClick(object sender, RoutedEventArgs e)
+        {
+            CloseFilePopup();
+            if (_parsed == null || MaterialQueue.MatchesSourceState(_rows, _ignoredRows, _parsed))
+            {
+                return;
+            }
+
+            ShowConfirmReset();
+        }
+
+        private void ShowConfirmReset()
+        {
+            _confirmOverlay.Visibility = Visibility.Visible;
+            _confirmOverlay.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(130)));
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate
+            {
+                _confirmCancelButton.Focus();
+            }));
+        }
+
+        private void HideConfirmReset(bool restoreFocus)
+        {
+            if (_confirmOverlay == null || _confirmOverlay.Visibility != Visibility.Visible)
+            {
+                return;
+            }
+
+            _confirmOverlay.BeginAnimation(OpacityProperty, null);
+            _confirmOverlay.Opacity = 1;
+            _confirmOverlay.Visibility = Visibility.Collapsed;
+            if (restoreFocus)
+            {
+                if (_resetButton.IsEnabled)
+                {
+                    _resetButton.Focus();
+                }
+                else
+                {
+                    _folderButton.Focus();
+                }
+            }
+        }
+
+        private void OnConfirmCancelClick(object sender, RoutedEventArgs e)
+        {
+            HideConfirmReset(true);
+        }
+
+        private void OnConfirmOverlayMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (ReferenceEquals(e.OriginalSource, _confirmOverlay))
+            {
+                HideConfirmReset(true);
+            }
+        }
+
+        private void OnConfirmResetClick(object sender, RoutedEventArgs e)
+        {
+            if (_currentFile == null || _parsed == null)
+            {
+                HideConfirmReset(true);
+                return;
+            }
+
+            ObservableCollection<MaterialRow> fresh = MaterialQueue.BuildFreshRows(_parsed);
+            ReplaceRows(fresh);
+            _ignoredRows.Clear();
+            _showIgnored = false;
+            _scrollMainToTail = false;
+            _state.Files.Remove(StateStore.PathKey(_currentFile.FullPath));
+            SaveStateSafe();
+            UpdateChrome();
+            HideConfirmReset(true);
+            ScrollRowsToTop();
+        }
+
+        private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape)
+            {
+                return;
+            }
+
+            if (_filePopup != null && _filePopup.IsOpen)
+            {
+                CloseFilePopup();
+                e.Handled = true;
+            }
+            else if (_confirmOverlay != null && _confirmOverlay.Visibility == Visibility.Visible)
+            {
+                HideConfirmReset(true);
+                e.Handled = true;
+            }
+        }
+    }
+}
