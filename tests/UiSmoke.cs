@@ -219,6 +219,12 @@ internal static class UiSmoke
         return rows.Count(x => x.IsChecked);
     }
 
+    private static double RightEdge(TextBlock block, Visual relativeTo)
+    {
+        Point point = block.TransformToAncestor(relativeTo).Transform(new Point(block.ActualWidth, 0));
+        return point.X;
+    }
+
     private static string MakeCopyOfSample(string source, string directory, string name, DateTime modifiedUtc)
     {
         string path = Path.Combine(directory, name);
@@ -322,6 +328,15 @@ internal static class UiSmoke
                   firstRowButtons.Any(x => object.Equals(x.Tag, "toggle")) &&
                   firstRowButtons.Count == 2,
                 "ui: each material row generates one ignore button and one circle button");
+            FrameworkElement windowRoot = (FrameworkElement)window.Content;
+            TextBlock headerTotal = Field<TextBlock>(window, "_headerTotalText");
+            TextBlock headerBox = Field<TextBlock>(window, "_headerBoxText");
+            TextBlock mainTotalText = FindDescendants<TextBlock>(firstContainer).First(x => x.Text == "1575");
+            TextBlock mainBoxText = FindDescendants<TextBlock>(firstContainer).First(x => x.Text == "24x64+39");
+            Check(Math.Abs(RightEdge(headerTotal, windowRoot) - RightEdge(mainTotalText, windowRoot)) < 0.51,
+                "ui: requirement total header right-aligns with material row values");
+            Check(Math.Abs(RightEdge(headerBox, windowRoot) - RightEdge(mainBoxText, windowRoot)) < 0.51,
+                "ui: box header right-aligns with material box badges");
 
             // 2. Drive real routed Click events through the rendered row buttons.
             MaterialRow first = rows[0];
@@ -380,6 +395,14 @@ internal static class UiSmoke
             Render(window, Path.Combine(outputDirectory, "ui-ignore.png"), clientWidth, clientHeight);
 
             ItemsControl ignoredList = Field<ItemsControl>(window, "_ignoredList");
+            DependencyObject firstIgnoredContainer =
+                (DependencyObject)ignoredList.ItemContainerGenerator.ContainerFromItem(ignoredRows[0]);
+            TextBlock ignoredTotalText = FindDescendants<TextBlock>(firstIgnoredContainer).First(x => x.Text == "223");
+            TextBlock ignoredBoxText = FindDescendants<TextBlock>(firstIgnoredContainer).First(x => x.Text == "3x64+31");
+            Check(Math.Abs(RightEdge(headerTotal, windowRoot) - RightEdge(ignoredTotalText, windowRoot)) < 0.51,
+                "ui: requirement total header right-aligns with ignored row values");
+            Check(Math.Abs(RightEdge(headerBox, windowRoot) - RightEdge(ignoredBoxText, windowRoot)) < 0.51,
+                "ui: box header right-aligns with ignored row badges");
             MaterialRow ignoredFirst = ignoredRows[0];
             Button ignoredTick = FindRowButton(ignoredList, ignoredFirst, "restore-checked");
             FindRowButton(ignoredList, ignoredFirst, "restore-unchecked");

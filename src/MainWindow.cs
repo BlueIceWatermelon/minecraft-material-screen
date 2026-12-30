@@ -107,6 +107,10 @@ namespace MaterialScreen
         private Grid _ignoreSummaryPanel;
         private TextBlock _ignoreSummary;
         private Border _columnHeader;
+        private Grid _columnHeaderGrid;
+        private TextBlock _headerNameText;
+        private TextBlock _headerTotalText;
+        private TextBlock _headerBoxText;
         private Grid _listHost;
         private ScrollViewer _rowsScroll;
         private ItemsControl _rowsList;
@@ -597,33 +601,58 @@ namespace MaterialScreen
                 Height = 22,
                 Padding = new Thickness(15, 0, 10, 0),
                 Margin = new Thickness(0, 0, 8, 6),
-                Background = Brushes.Transparent
+                Background = Brushes.Transparent,
+                BorderBrush = Brushes.Transparent,
+                BorderThickness = new Thickness(1)
             };
-            Grid grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+            _columnHeaderGrid = new Grid();
 
-            TextBlock name = MakeText("物品", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
-            name.HorizontalAlignment = HorizontalAlignment.Left;
-            Grid.SetColumn(name, 0);
-            grid.Children.Add(name);
+            _headerNameText = MakeText("物品", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            _headerNameText.HorizontalAlignment = HorizontalAlignment.Left;
+            Grid.SetColumn(_headerNameText, 0);
+            _columnHeaderGrid.Children.Add(_headerNameText);
 
-            TextBlock total = MakeText("需求总数", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
-            total.HorizontalAlignment = HorizontalAlignment.Right;
-            total.Margin = new Thickness(0, 0, 2, 0);
-            Grid.SetColumn(total, 1);
-            grid.Children.Add(total);
+            _headerTotalText = MakeText("需求总数", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            _headerTotalText.HorizontalAlignment = HorizontalAlignment.Right;
+            _headerTotalText.Margin = new Thickness(0, 0, 2, 0);
+            Grid.SetColumn(_headerTotalText, 1);
+            _columnHeaderGrid.Children.Add(_headerTotalText);
 
-            TextBlock boxes = MakeText("盒数", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
-            boxes.HorizontalAlignment = HorizontalAlignment.Right;
-            boxes.Margin = new Thickness(0, 0, 12, 0);
-            boxes.ToolTip = "按 64 个/盒换算：满盒数 x64 + 余数";
-            Grid.SetColumn(boxes, 2);
-            grid.Children.Add(boxes);
+            _headerBoxText = MakeText("盒数", 10.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            _headerBoxText.HorizontalAlignment = HorizontalAlignment.Right;
+            _headerBoxText.Margin = new Thickness(0, 0, 12, 0);
+            _headerBoxText.ToolTip = "按 64 个/盒换算：满盒数 x64 + 余数";
+            Grid.SetColumn(_headerBoxText, 2);
+            _columnHeaderGrid.Children.Add(_headerBoxText);
 
-            _columnHeader.Child = grid;
+            ConfigureColumnHeader(false);
+            _columnHeader.Child = _columnHeaderGrid;
             return _columnHeader;
+        }
+
+        private void ConfigureColumnHeader(bool ignoredView)
+        {
+            if (_columnHeaderGrid == null)
+            {
+                return;
+            }
+
+            // The first three columns must match the row template. The trailing action
+            // columns differ between the two lists, so they are rebuilt when switching views.
+            _columnHeaderGrid.ColumnDefinitions.Clear();
+            _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+            _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+            if (ignoredView)
+            {
+                _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+                _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(68) });
+            }
+            else
+            {
+                _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
+                _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+            }
         }
 
         private Grid BuildListHost()
@@ -631,7 +660,9 @@ namespace MaterialScreen
             _listHost = new Grid();
             _rowsScroll = new ScrollViewer
             {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                // Keep the 8px scrollbar gutter reserved even for short lists so rows and
+                // the sticky header always share exactly the same content width.
+                VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 PanningMode = PanningMode.VerticalOnly,
                 Focusable = false
@@ -652,7 +683,7 @@ namespace MaterialScreen
 
             _ignoredScroll = new ScrollViewer
             {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 PanningMode = PanningMode.VerticalOnly,
                 Focusable = false,

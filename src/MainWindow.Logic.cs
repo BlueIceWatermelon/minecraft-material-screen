@@ -427,6 +427,7 @@ namespace MaterialScreen
                 _ignoredScroll.Visibility = Visibility.Collapsed;
                 if (_rows.Count > 0)
                 {
+                    ConfigureColumnHeader(false);
                     _rowsScroll.Visibility = Visibility.Visible;
                     _emptyState.Visibility = Visibility.Collapsed;
                     _columnHeader.Visibility = Visibility.Visible;
@@ -446,6 +447,7 @@ namespace MaterialScreen
                 _rowsScroll.Visibility = Visibility.Collapsed;
                 if (_ignoredRows.Count > 0)
                 {
+                    ConfigureColumnHeader(true);
                     _ignoredScroll.Visibility = Visibility.Visible;
                     _emptyState.Visibility = Visibility.Collapsed;
                     _columnHeader.Visibility = Visibility.Visible;
