@@ -116,7 +116,7 @@ namespace MaterialScreen
 
             try
             {
-                _files = MaterialFileScanner.FindTxtFiles(folder);
+                _files = MaterialFileScanner.FindMaterialFiles(folder);
             }
             catch (Exception ex)
             {
@@ -143,8 +143,8 @@ namespace MaterialScreen
                 _parsed = null;
                 _rows.Clear();
                 _state.LastFile = null;
-                ShowEmpty(EmptyKind.NoTxt, "这个文件夹里没有 TXT 文件",
-                    "换一个文件夹，或把 Litematica 导出的材料列表放进来后点右上角刷新。");
+                ShowEmpty(EmptyKind.NoTxt, "这个文件夹里没有材料清单",
+                    "换一个文件夹，或把 Litematica 导出的 TXT / CSV 材料列表放进来后点右上角更新。");
                 UpdateChrome();
                 SaveStateSafe();
                 return;
@@ -300,7 +300,7 @@ namespace MaterialScreen
         private void ShowNoFolderState()
         {
             ShowEmpty(EmptyKind.NoFolder, "选一个材料文件夹",
-                "选中 Litematica 材料列表所在的文件夹，这里会自动找出里面的全部 TXT 文件。");
+                "选中 Litematica 材料列表所在的文件夹，这里会自动找出里面的全部 TXT / CSV 文件。");
         }
 
         private void ShowEmpty(EmptyKind kind, string title, string description)
@@ -388,7 +388,7 @@ namespace MaterialScreen
 
             _refreshButton.IsEnabled = !string.IsNullOrWhiteSpace(_folder);
             _refreshButton.ToolTip = _refreshButton.IsEnabled
-                ? "更新并排序：重新读取当前 TXT，按需求总数从高到低排列材料清单和忽略列表，已勾选项留在末尾"
+                ? "更新并排序：重新读取当前材料清单，按需求总数从高到低排列材料清单和忽略列表，已勾选项留在末尾"
                 : "选择文件夹后可以更新排序";
 
             // File selector button.
@@ -408,13 +408,13 @@ namespace MaterialScreen
             else
             {
                 _fileNameText.Text = _files.Count == 0
-                    ? (string.IsNullOrWhiteSpace(_folder) ? "请先选择文件夹" : "这个文件夹里没有 TXT 文件")
+                    ? (string.IsNullOrWhiteSpace(_folder) ? "请先选择文件夹" : "这个文件夹里没有材料清单")
                     : "请选择材料清单";
                 _fileNameText.Foreground = Palette.Faint;
                 _fileGlyphText.Foreground = Palette.Faint;
                 _fileGlyphText.Visibility = Visibility.Collapsed;
                 _chevronText.Visibility = Visibility.Collapsed;
-                _fileButton.ToolTip = "暂无可选的 TXT 材料清单";
+                _fileButton.ToolTip = "暂无可选的材料清单";
             }
 
             ApplyRowIcons();
@@ -1295,7 +1295,7 @@ namespace MaterialScreen
             };
             StackPanel body = new StackPanel();
             TextBlock header = MakeText(
-                "共 " + _files.Count.ToString(CultureInfo.InvariantCulture) + " 份 TXT 清单 · 最近修改优先",
+                "共 " + _files.Count.ToString(CultureInfo.InvariantCulture) + " 份材料清单 · 最近修改优先",
                 10.5, Palette.Muted, FontWeights.Normal, UiFont);
             header.Margin = new Thickness(10, 6, 10, 6);
             body.Children.Add(header);

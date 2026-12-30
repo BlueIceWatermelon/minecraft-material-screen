@@ -757,13 +757,52 @@ internal static class UiSmoke
                   emptyState.Visibility == Visibility.Collapsed,
                 "ui: reset from all-ignored state restores all rows and main view");
 
+            // 8. A folder with CSV and TXT exports: CSV is selected newest-first and shows its full file name.
+            string csvFolder = Path.Combine(scratch, "csv_mixed");
+            Directory.CreateDirectory(csvFolder);
+            string csvName = "material_list_2026-12-30_17.45.28.csv";
+            string csvPath = Path.Combine(csvFolder, csvName);
+            string csvSource = Path.Combine(root, "tests\\fixtures\\material_list_sample.csv");
+            File.Copy(csvSource, csvPath, true);
+            File.SetLastWriteTimeUtc(csvPath, new DateTime(2026, 3, 3, 0, 0, 0, DateTimeKind.Utc));
+            string mixedTxt = Path.Combine(csvFolder, "older_list.txt");
+            File.Copy(fixture, mixedTxt, true);
+            File.SetLastWriteTimeUtc(mixedTxt, new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+            Invoke(window, "OpenFolder", csvFolder, null);
+            FlushDispatcher();
+            Render(window, Path.Combine(outputDirectory, "ui-csv.png"), clientWidth, clientHeight);
+            Check(rows.Count == 5 && rows[0].Name == "白色混凝土" && rows[0].Total == 4273L,
+                "ui: newer CSV material list loads and replaces the previous TXT rows");
+            Check(fileName.Text == csvName && object.Equals(fileButton.ToolTip, csvName),
+                "ui: CSV selector shows the full .csv file name because it has no projection title");
+            Check(progress.Text == "已完成 0 / 5 项", "ui: CSV list resets progress to its five rows");
+
+            Popup csvPopup = (Popup)Invoke(window, "CreateFilePopup");
+            FrameworkElement csvPopupRoot = (FrameworkElement)csvPopup.Child;
+            csvPopupRoot.Measure(new Size(csvPopupRoot.Width, double.PositiveInfinity));
+            csvPopupRoot.Arrange(new Rect(0, 0, csvPopupRoot.Width, csvPopupRoot.DesiredSize.Height));
+            csvPopupRoot.UpdateLayout();
+            FlushDispatcher();
+            List<Button> mixedOptions = FindDescendants<Button>(csvPopupRoot);
+            Check(mixedOptions.Count == 2 &&
+                  AutomationProperties.GetName(mixedOptions[0]) == "选择投影 " + csvName &&
+                  AutomationProperties.GetName(mixedOptions[1]) == "选择投影 示例投影" &&
+                  object.Equals(mixedOptions[0].ToolTip, csvName) &&
+                  object.Equals(mixedOptions[1].ToolTip, "older_list.txt"),
+                "ui: mixed TXT/CSV dropdown shows CSV filename for CSV and projection title for TXT");
+            ClickButton(window, mixedOptions[1]);
+            FlushDispatcher();
+            Check(fileName.Text == "示例投影" && rows.Count == 29 &&
+                  object.Equals(fileButton.ToolTip, "older_list.txt"),
+                "ui: selecting the TXT in a mixed folder still shows its projection title");
+
             string empty = Path.Combine(scratch, "empty");
             Directory.CreateDirectory(empty);
             File.WriteAllText(Path.Combine(empty, "readme.json"), "{}", Encoding.UTF8);
             Invoke(window, "OpenFolder", empty, null);
             Render(window, Path.Combine(outputDirectory, "ui-empty.png"), clientWidth, clientHeight);
-            Check(Field<TextBlock>(window, "_emptyTitle").Text == "这个文件夹里没有 TXT 文件", "ui: folder without TXT shows explanatory empty state");
-            Check(!Field<Button>(window, "_fileButton").IsEnabled, "ui: file selector disables when no TXT exists");
+            Check(Field<TextBlock>(window, "_emptyTitle").Text == "这个文件夹里没有材料清单", "ui: folder without material lists shows explanatory empty state");
+            Check(!Field<Button>(window, "_fileButton").IsEnabled, "ui: file selector disables when no TXT or CSV exists");
             Check(!ignoreTab.IsEnabled, "ui: ignore-list menu disables when no list is loaded");
 
             string broken = Path.Combine(scratch, "broken");

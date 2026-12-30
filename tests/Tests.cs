@@ -127,6 +127,25 @@ internal static class Tests
         }, "fallback");
         Eq("你好世界", curly.Title, "parser: curly quote title");
 
+        string csvFixture = Path.Combine(Path.GetDirectoryName(fixture), "material_list_sample.csv");
+        ParsedMaterialList csvFile = MaterialListParser.ParseFile(csvFixture);
+        Eq("material_list_sample.csv", csvFile.Title, "csv: fallback title is the full .csv filename");
+        Eq(5, csvFile.Items.Count, "csv: sample fixture loads all material rows");
+        Eq("白色混凝土", csvFile.Items[0].Name, "csv: first item name");
+        Eq(4273L, csvFile.Items[0].Total, "csv: first item total");
+
+        ParsedMaterialList csv = MaterialListParser.ParseLines(new[]
+        {
+            "\"Total\",\"Item\",\"Missing\",\"Available\"",
+            "130,\"石头, 圆石\",130,0",
+            "5,\"石头, 圆石\",5,0",
+            "64,\"沙子\",64,0"
+        }, "sample.csv");
+        Eq("sample.csv", csv.Title, "csv: missing projection header falls back to .csv filename");
+        Eq(2, csv.Items.Count, "csv: duplicate quoted names aggregate");
+        Eq("石头, 圆石", csv.Items[0].Name, "csv: comma inside quoted item name is preserved");
+        Eq(135L, csv.Items[0].Total, "csv: header columns are matched by name and totals aggregate");
+
         Throws<MaterialListParseException>(delegate
         {
             MaterialListParser.ParseLines(new[] { "just some notes", "not a material table" }, "notes");
@@ -395,24 +414,29 @@ internal static class Tests
         {
             Directory.CreateDirectory(scratch);
             string newest = Path.Combine(scratch, "newest.TXT");
+            string middle = Path.Combine(scratch, "middle.CSV");
             string older = Path.Combine(scratch, "older.txt");
             File.WriteAllText(newest, "newest", Encoding.UTF8);
+            File.WriteAllText(middle, "middle", Encoding.UTF8);
             File.WriteAllText(older, "older", Encoding.UTF8);
             File.WriteAllText(Path.Combine(scratch, "ignore.txtx"), "nope", Encoding.UTF8);
+            File.WriteAllText(Path.Combine(scratch, "ignore.csvx"), "nope", Encoding.UTF8);
             File.WriteAllText(Path.Combine(scratch, "ignore.json"), "{}", Encoding.UTF8);
             string nested = Path.Combine(scratch, "nested");
             Directory.CreateDirectory(nested);
             File.WriteAllText(Path.Combine(nested, "deep.txt"), "nope", Encoding.UTF8);
             File.SetLastWriteTimeUtc(newest, new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc));
+            File.SetLastWriteTimeUtc(middle, new DateTime(2026, 1, 2, 12, 0, 0, DateTimeKind.Utc));
             File.SetLastWriteTimeUtc(older, new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
 
-            List<MaterialFileEntry> files = MaterialFileScanner.FindTxtFiles(scratch);
-            Eq(2, files.Count, "scanner: only top-level .txt files are returned");
+            List<MaterialFileEntry> files = MaterialFileScanner.FindMaterialFiles(scratch);
+            Eq(3, files.Count, "scanner: top-level .txt and .csv material lists are returned");
             Eq("newest.TXT", files[0].Name, "scanner: newest modified first");
-            Eq("older.txt", files[1].Name, "scanner: second file follows by modified date");
+            Eq("middle.CSV", files[1].Name, "scanner: csv export participates in modified-date ordering");
+            Eq("older.txt", files[2].Name, "scanner: oldest file follows by modified date");
             Throws<DirectoryNotFoundException>(delegate
             {
-                MaterialFileScanner.FindTxtFiles(Path.Combine(scratch, "missing"));
+                MaterialFileScanner.FindMaterialFiles(Path.Combine(scratch, "missing"));
             }, "scanner: missing folder gives friendly error type");
         }
         finally

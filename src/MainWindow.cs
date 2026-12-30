@@ -391,7 +391,7 @@ namespace MaterialScreen
             {
                 Style = StyleOf("IconButtonStyle"),
                 Content = MakeGlyph(GlyphRefresh, 14.5, Palette.InkSoft),
-                ToolTip = "更新并排序：重新读取当前 TXT，按需求总数从高到低排列材料清单和忽略列表，已勾选项留在末尾",
+                ToolTip = "更新并排序：重新读取当前材料清单，按需求总数从高到低排列材料清单和忽略列表，已勾选项留在末尾",
                 VerticalAlignment = VerticalAlignment.Center
             };
             _refreshButton.Click += OnRefreshClick;
@@ -558,10 +558,10 @@ namespace MaterialScreen
                 Height = 38,
                 Padding = new Thickness(9, 0, 9, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = "展开这个文件夹里的 TXT 材料清单"
+                ToolTip = "展开这个文件夹里的 TXT / CSV 材料清单"
             };
             _fileButton.Click += OnFileButtonClick;
-            AutomationProperties.SetName(_fileButton, "选择 TXT 材料清单");
+            AutomationProperties.SetName(_fileButton, "选择材料清单");
 
             Grid content = new Grid();
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

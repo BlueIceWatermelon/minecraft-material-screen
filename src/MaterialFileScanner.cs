@@ -13,8 +13,8 @@ namespace MaterialScreen
 
     public static class MaterialFileScanner
     {
-        /// <summary>Top-level .txt files only, newest modification first, then by name.</summary>
-        public static List<MaterialFileEntry> FindTxtFiles(string folder)
+        /// <summary>Top-level .txt and .csv material lists, newest modification first, then by name.</summary>
+        public static List<MaterialFileEntry> FindMaterialFiles(string folder)
         {
             if (string.IsNullOrWhiteSpace(folder))
             {
@@ -29,7 +29,9 @@ namespace MaterialScreen
             List<MaterialFileEntry> entries = new List<MaterialFileEntry>();
             foreach (string path in Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly))
             {
-                if (!string.Equals(Path.GetExtension(path), ".txt", StringComparison.OrdinalIgnoreCase))
+                string extension = Path.GetExtension(path);
+                if (!string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(extension, ".csv", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
