@@ -337,11 +337,11 @@ namespace MaterialScreen
             {
                 Style = StyleOf("IconButtonStyle"),
                 Content = MakeGlyph(GlyphRefresh, 14.5, Palette.InkSoft),
-                ToolTip = "重新扫描文件夹并刷新清单（保留勾选、忽略和队列顺序）",
+                ToolTip = "更新并排序：重新读取当前 TXT，按需求总数从高到低排列材料清单和忽略列表，已勾选项留在末尾",
                 VerticalAlignment = VerticalAlignment.Center
             };
             _refreshButton.Click += OnRefreshClick;
-            AutomationProperties.SetName(_refreshButton, "刷新材料文件夹");
+            AutomationProperties.SetName(_refreshButton, "更新并按需求总数排序");
             Grid.SetColumn(_refreshButton, 2);
             header.Children.Add(_refreshButton);
             return header;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 
 namespace MaterialScreen
 {
@@ -239,6 +240,61 @@ namespace MaterialScreen
             ignoredRows.RemoveAt(index);
             rows.Add(new MaterialRow(row.Name, row.Total, asChecked));
             return true;
+        }
+
+        /// <summary>
+        /// Stable descending sort by required total for both visible queues. In the main queue
+        /// unchecked rows come first, followed by the checked rows at the tail; each group is
+        /// sorted descending and equal totals keep their existing relative order.
+        /// </summary>
+        public static void SortByTotalDescending(
+            ObservableCollection<MaterialRow> rows,
+            ObservableCollection<MaterialRow> ignoredRows)
+        {
+            if (rows != null)
+            {
+                List<MaterialRow> orderedActive = rows
+                    .Where(row => !row.IsChecked)
+                    .OrderByDescending(row => row.Total)
+                    .Concat(rows.Where(row => row.IsChecked).OrderByDescending(row => row.Total))
+                    .ToList();
+                ReplaceOrder(rows, orderedActive);
+            }
+
+            if (ignoredRows != null)
+            {
+                List<MaterialRow> orderedIgnored = ignoredRows
+                    .OrderByDescending(row => row.Total)
+                    .ToList();
+                ReplaceOrder(ignoredRows, orderedIgnored);
+            }
+        }
+
+        private static void ReplaceOrder(ObservableCollection<MaterialRow> target, List<MaterialRow> ordered)
+        {
+            if (target.Count == ordered.Count)
+            {
+                bool identical = true;
+                for (int i = 0; i < target.Count; i++)
+                {
+                    if (!ReferenceEquals(target[i], ordered[i]))
+                    {
+                        identical = false;
+                        break;
+                    }
+                }
+
+                if (identical)
+                {
+                    return;
+                }
+            }
+
+            target.Clear();
+            foreach (MaterialRow row in ordered)
+            {
+                target.Add(row);
+            }
         }
 
         public static ObservableCollection<MaterialRow> BuildFreshRows(ParsedMaterialList parsed)

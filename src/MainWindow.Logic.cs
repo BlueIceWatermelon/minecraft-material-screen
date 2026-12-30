@@ -326,8 +326,8 @@ namespace MaterialScreen
 
             _refreshButton.IsEnabled = !string.IsNullOrWhiteSpace(_folder);
             _refreshButton.ToolTip = _refreshButton.IsEnabled
-                ? "重新扫描文件夹并刷新清单（保留勾选、忽略和队列顺序）"
-                : "选择文件夹后可以刷新";
+                ? "更新并排序：重新读取当前 TXT，按需求总数从高到低排列材料清单和忽略列表，已勾选项留在末尾"
+                : "选择文件夹后可以更新排序";
 
             // File selector button.
             bool hasCurrentFile = _currentFile != null;
@@ -608,6 +608,21 @@ namespace MaterialScreen
             }));
         }
 
+        private void ScrollActiveListToTop()
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate
+            {
+                if (_showIgnored)
+                {
+                    _ignoredScroll.ScrollToTop();
+                }
+                else
+                {
+                    _rowsScroll.ScrollToTop();
+                }
+            }));
+        }
+
         // ---- Folder and file commands -------------------------------------------------
 
         private void OnChooseFolderClick(object sender, RoutedEventArgs e)
@@ -642,7 +657,28 @@ namespace MaterialScreen
 
         private void OnRefreshClick(object sender, RoutedEventArgs e)
         {
-            RefreshCurrentFolder();
+            UpdateAndSortCurrent();
+        }
+
+        private void UpdateAndSortCurrent()
+        {
+            if (string.IsNullOrWhiteSpace(_folder))
+            {
+                return;
+            }
+
+            CloseFilePopup();
+            string preferred = _currentFile != null ? _currentFile.FullPath : null;
+            OpenFolder(_folder, preferred);
+            if (_parsed == null)
+            {
+                return;
+            }
+
+            MaterialQueue.SortByTotalDescending(_rows, _ignoredRows);
+            PersistProgress();
+            UpdateChrome();
+            ScrollActiveListToTop();
         }
 
         private void RefreshCurrentFolder()

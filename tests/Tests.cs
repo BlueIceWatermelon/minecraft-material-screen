@@ -64,6 +64,7 @@ internal static class Tests
             TestParser(fixture);
             TestFormatting();
             TestQueue();
+            TestUpdateSort();
             TestRestoreAndMerge();
             TestIgnoreWorkflow();
             TestPersistence();
@@ -213,6 +214,41 @@ internal static class Tests
         Eq("C", Names(ignoredRows), "restore: ignored names are excluded from active and rebuilt separately");
         Eq(33L, ignoredRows[0].Total, "restore: ignored row receives refreshed quantity");
         Check(!ignoredRows[0].IsChecked, "restore: ignored row never inherits a completed mark");
+    }
+
+    private static void TestUpdateSort()
+    {
+        ObservableCollection<MaterialRow> rows = new ObservableCollection<MaterialRow>
+        {
+            new MaterialRow("A", 130, false),
+            new MaterialRow("B", 64, true),
+            new MaterialRow("C", 4, false),
+            new MaterialRow("D", 130, true),
+            new MaterialRow("E", 100, false),
+            new MaterialRow("F", 130, false)
+        };
+        ObservableCollection<MaterialRow> ignoredRows = new ObservableCollection<MaterialRow>
+        {
+            new MaterialRow("X", 100, false),
+            new MaterialRow("Y", 300, false),
+            new MaterialRow("Z", 100, false)
+        };
+
+        MaterialQueue.SortByTotalDescending(rows, ignoredRows);
+        Eq("A,F,E,C,D*,B*", Names(rows),
+            "sort: active rows descend by total, equal totals stay stable, checked rows stay at tail");
+        Eq("Y,X,Z", Names(ignoredRows),
+            "sort: ignored rows descend by total and equal totals keep their order");
+        Check(rows.Count == 6 && rows.Select(x => x.Name).Distinct().Count() == 6,
+            "sort: active sort neither loses nor duplicates rows");
+        Check(ignoredRows.Count == 3 && ignoredRows.Select(x => x.Name).Distinct().Count() == 3,
+            "sort: ignored sort neither loses nor duplicates rows");
+
+        // Sorting is idempotent and keeps the existing instances and checked flags.
+        MaterialRow firstActive = rows[0];
+        MaterialQueue.SortByTotalDescending(rows, ignoredRows);
+        Eq("A,F,E,C,D*,B*", Names(rows), "sort: applying update sort again is stable");
+        Check(ReferenceEquals(firstActive, rows[0]), "sort: row objects are preserved for UI state");
     }
 
     private static void TestIgnoreWorkflow()

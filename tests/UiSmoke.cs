@@ -435,6 +435,58 @@ internal static class UiSmoke
             Check(overlay.Visibility == Visibility.Collapsed, "ui: confirmation closes after reset");
             Check(!reset.IsEnabled, "ui: reset disables again when list is pristine");
 
+            // 5b. The top update button reloads and sorts both queues descending; checked rows stay last.
+            MaterialRow lowChecked = rows.Single(x => x.Name == "线");
+            ClickRow(window, lowChecked);
+            MaterialRow highChecked = rows.Single(x => x.Name == "石砖墙");
+            ClickRow(window, highChecked);
+            MaterialRow smallIgnored = rows.Single(x => x.Name == "铁轨");
+            ClickMainRowButton(window, smallIgnored, "ignore");
+            MaterialRow largeIgnored = rows.Single(x => x.Name == "平滑石头台阶");
+            ClickMainRowButton(window, largeIgnored, "ignore");
+
+            string expectedActiveOrder = string.Join(",",
+                rows.Where(x => !x.IsChecked).OrderByDescending(x => x.Total)
+                    .Concat(rows.Where(x => x.IsChecked).OrderByDescending(x => x.Total))
+                    .Select(x => x.Name + (x.IsChecked ? "*" : "")).ToArray());
+            string expectedIgnoredOrder = string.Join(",",
+                ignoredRows.OrderByDescending(x => x.Total).Select(x => x.Name).ToArray());
+            Button updateButton = Field<Button>(window, "_refreshButton");
+            Check(updateButton.ToolTip.ToString().IndexOf("需求总数", StringComparison.Ordinal) >= 0 &&
+                  updateButton.ToolTip.ToString().IndexOf("已勾选项留在末尾", StringComparison.Ordinal) >= 0,
+                "ui: top update button explains descending sort and checked-at-tail rule");
+
+            ClickButton(window, updateButton);
+            FlushDispatcher();
+            Check(Names(rows) == expectedActiveOrder,
+                "ui: update sorts main queue descending with checked rows last");
+            Check(Names(ignoredRows) == expectedIgnoredOrder,
+                "ui: update sorts ignored queue descending");
+            Check(ignoredRows[0].Name == "平滑石头台阶" && ignoredRows[1].Name == "铁轨",
+                "ui: ignore queue puts the larger requirement before the smaller one");
+            Check(rows[rows.Count - 2].Name == "石砖墙" && rows[rows.Count - 2].IsChecked &&
+                  rows[rows.Count - 1].Name == "线" && rows[rows.Count - 1].IsChecked,
+                "ui: checked suffix is itself descending and remains at the main tail");
+            Check(CheckedCount(window) == 2 && ignoredRows.Count == 2 && rows.Count == 27,
+                "ui: update sort preserves checked and ignored membership");
+            Check(rowsScroll.VerticalOffset == 0,
+                "ui: update sort returns the main list to its top");
+
+            Invoke(window, "OpenFolder", activeFolder, activeFilePath);
+            FlushDispatcher();
+            Check(Names(rows) == expectedActiveOrder && Names(ignoredRows) == expectedIgnoredOrder,
+                "ui: sorted order persists when the current TXT is reopened");
+
+            ClickButton(window, ignoreTab);
+            ClickButton(window, updateButton);
+            FlushDispatcher();
+            Check(Field<bool>(window, "_showIgnored") && Names(rows) == expectedActiveOrder &&
+                  Names(ignoredRows) == expectedIgnoredOrder,
+                "ui: update sorts both queues while keeping the ignore view open");
+            Check(ignoredScroll.VerticalOffset == 0,
+                "ui: update sort returns the ignore list to its top");
+            ClickButton(window, mainTab);
+
             // 6. Scan a folder with two TXT files, choose another file, and check error/empty states.
             string multi = Path.Combine(scratch, "multi");
             Directory.CreateDirectory(multi);
