@@ -363,16 +363,13 @@ internal static class UiSmoke
                   !Field<AppState>(window, "_state").Topmost &&
                   pinButton.ToolTip.ToString().IndexOf("固定在最前", StringComparison.Ordinal) >= 0,
                 "ui: clicking pin again releases always-on-top and clears preference");
-            Invoke(window, "ShowAndPinFromHotkey");
+            Invoke(window, "TogglePinFromHotkey");
             bool hotkeyPinned = window.Topmost && object.Equals(pinButton.Tag, "active") &&
                                 Field<AppState>(window, "_state").Topmost;
-            Invoke(window, "ShowAndPinFromHotkey");
-            Check(hotkeyPinned && window.Topmost && object.Equals(pinButton.Tag, "active") &&
-                  Field<AppState>(window, "_state").Topmost,
-                "ui: global hotkey shows and pins the window without unpinning on a second press");
-            ClickButton(window, pinButton);
-            Check(!window.Topmost && pinButton.Tag == null,
-                "ui: pin button still cancels always-on-top after a hotkey summon");
+            Invoke(window, "TogglePinFromHotkey");
+            Check(hotkeyPinned && !window.Topmost && pinButton.Tag == null &&
+                  !Field<AppState>(window, "_state").Topmost,
+                "ui: first hotkey press shows and pins, second press unpins and dismisses");
 
             Button settingsButton = Field<Button>(window, "_settingsButton");
             Grid settingsOverlay = Field<Grid>(window, "_settingsOverlay");

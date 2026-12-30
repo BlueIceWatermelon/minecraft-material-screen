@@ -70,7 +70,7 @@ namespace MaterialScreen
         {
             if (msg == GlobalHotkey.WmHotkey && wParam.ToInt32() == PinHotkeyId)
             {
-                ShowAndPinFromHotkey();
+                TogglePinFromHotkey();
                 handled = true;
             }
 
@@ -792,15 +792,32 @@ namespace MaterialScreen
             SaveStateSafe();
         }
 
-        private void ShowAndPinFromHotkey()
+        private void TogglePinFromHotkey()
         {
+            bool hasWindow = _hotkeyWindowHandle != IntPtr.Zero;
+            bool shouldDismiss = hasWindow
+                ? (_state.Topmost && IsVisible && WindowState != WindowState.Minimized)
+                : _state.Topmost;
+            if (shouldDismiss)
+            {
+                _state.Topmost = false;
+                ApplyPinState();
+                SaveStateSafe();
+                if (hasWindow)
+                {
+                    WindowState = WindowState.Minimized;
+                }
+
+                return;
+            }
+
             _state.Topmost = true;
             ApplyPinState();
             SaveStateSafe();
 
             // The hotkey only fires after a window handle exists. The guard keeps the
             // headless UI smoke tests from creating a real on-screen window.
-            if (_hotkeyWindowHandle != IntPtr.Zero)
+            if (hasWindow)
             {
                 if (!IsVisible)
                 {
