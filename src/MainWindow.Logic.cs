@@ -30,6 +30,7 @@ namespace MaterialScreen
         private string _hotkeyRegistrationError;
         private MinecraftTextureProvider _textureProvider;
         private string _textureProviderFolder;
+        private bool _showTextures;
 
         protected override void OnSourceInitialized(EventArgs e)
         {
@@ -491,7 +492,7 @@ namespace MaterialScreen
                 _ignoredScroll.Visibility = Visibility.Collapsed;
                 if (_rows.Count > 0)
                 {
-                    ConfigureColumnHeader(false);
+                    ConfigureColumnHeader(false, _showTextures);
                     _rowsScroll.Visibility = Visibility.Visible;
                     _emptyState.Visibility = Visibility.Collapsed;
                     _columnHeader.Visibility = Visibility.Visible;
@@ -511,7 +512,7 @@ namespace MaterialScreen
                 _rowsScroll.Visibility = Visibility.Collapsed;
                 if (_ignoredRows.Count > 0)
                 {
-                    ConfigureColumnHeader(true);
+                    ConfigureColumnHeader(true, _showTextures);
                     _ignoredScroll.Visibility = Visibility.Visible;
                     _emptyState.Visibility = Visibility.Collapsed;
                     _columnHeader.Visibility = Visibility.Visible;
@@ -712,7 +713,7 @@ namespace MaterialScreen
 
         private void ApplyRowIcons()
         {
-            if (_textureProvider == null)
+            if (!_showTextures || _textureProvider == null)
             {
                 return;
             }
@@ -725,6 +726,43 @@ namespace MaterialScreen
             foreach (MaterialRow row in _ignoredRows)
             {
                 row.IconPath = _textureProvider.GetIconUri(row.Name);
+            }
+        }
+
+        private void OnTextureToggleClick(object sender, RoutedEventArgs e)
+        {
+            _showTextures = !_showTextures;
+            if (_showTextures)
+            {
+                ApplyRowIcons();
+            }
+
+            UpdateTextureUi();
+        }
+
+        private void UpdateTextureUi()
+        {
+            if (_textureButton == null || _textureGlyphText == null)
+            {
+                return;
+            }
+
+            _textureButton.Background = _showTextures ? Palette.TextureActive : Brushes.Transparent;
+            _textureButton.Tag = _showTextures ? "active" : null;
+            _textureGlyphText.Foreground = _showTextures ? Palette.Accent : Palette.InkSoft;
+            _textureButton.ToolTip = _showTextures
+                ? "隐藏物品贴图"
+                : "显示物品贴图（从本机 Minecraft 读取）";
+            AutomationProperties.SetName(_textureButton, _showTextures ? "隐藏物品贴图" : "显示物品贴图");
+            _rowsList.ItemTemplate = (DataTemplate)FindResource(
+                _showTextures ? "MaterialRowTemplate" : "MaterialRowTemplateNoIcons");
+            _ignoredList.ItemTemplate = (DataTemplate)FindResource(
+                _showTextures ? "IgnoredRowTemplate" : "IgnoredRowTemplateNoIcons");
+
+            if (_parsed != null &&
+                ((_showIgnored && _ignoredRows.Count > 0) || (!_showIgnored && _rows.Count > 0)))
+            {
+                ConfigureColumnHeader(_showIgnored, _showTextures);
             }
         }
 

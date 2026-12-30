@@ -31,6 +31,7 @@ namespace MaterialScreen
         private const string GlyphEmptyFolder = "\uE838";
         private const string GlyphSettings = "\uE713";
         private const string GlyphBack = "\uE72B";
+        private const string GlyphPictures = "\uE8B9";
 
         private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI");
         private static readonly FontFamily NumberFont = new FontFamily("Bahnschrift");
@@ -48,6 +49,7 @@ namespace MaterialScreen
             public static readonly SolidColorBrush Border = Make("#E5DED1");
             public static readonly SolidColorBrush Accent = Make("#2F6B54");
             public static readonly SolidColorBrush AccentSoft = Make("#EDF4EE");
+            public static readonly SolidColorBrush TextureActive = Make("#D6E9DB");
             public static readonly SolidColorBrush PaleTrack = Make("#E6DFD2");
             public static readonly SolidColorBrush NavTrack = Make("#E9E3D8");
             public static readonly SolidColorBrush NavBadge = Make("#DCD5C8");
@@ -129,6 +131,8 @@ namespace MaterialScreen
         private TextBlock _hintText;
         private Button _resetButton;
         private Button _settingsButton;
+        private Button _textureButton;
+        private TextBlock _textureGlyphText;
         private Grid _settingsOverlay;
         private Button _settingsBackButton;
         private Button _hotkeyCaptureButton;
@@ -164,6 +168,7 @@ namespace MaterialScreen
 
             InitializeWindow();
             BuildInterface();
+            UpdateTextureUi();
             ApplyPinState();
             LoadInitialState();
         }
@@ -680,12 +685,12 @@ namespace MaterialScreen
             Grid.SetColumn(_headerStackText, 3);
             _columnHeaderGrid.Children.Add(_headerStackText);
 
-            ConfigureColumnHeader(false);
+            ConfigureColumnHeader(false, false);
             _columnHeader.Child = _columnHeaderGrid;
             return _columnHeader;
         }
 
-        private void ConfigureColumnHeader(bool ignoredView)
+        private void ConfigureColumnHeader(bool ignoredView, bool showTextures)
         {
             if (_columnHeaderGrid == null)
             {
@@ -695,7 +700,12 @@ namespace MaterialScreen
             // The icon/text/value columns must match the row template. The trailing action
             // columns differ between the two lists, so they are rebuilt when switching views.
             _columnHeaderGrid.ColumnDefinitions.Clear();
-            _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+            int offset = showTextures ? 1 : 0;
+            if (showTextures)
+            {
+                _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+            }
+
             _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
             _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
@@ -709,6 +719,10 @@ namespace MaterialScreen
                 _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
                 _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
             }
+
+            Grid.SetColumn(_headerNameText, offset);
+            Grid.SetColumn(_headerTotalText, offset + 1);
+            Grid.SetColumn(_headerStackText, offset + 2);
         }
 
         private Grid BuildListHost()
@@ -730,7 +744,7 @@ namespace MaterialScreen
             _rowsList = new ItemsControl
             {
                 ItemsSource = _rows,
-                ItemTemplate = (DataTemplate)FindResource("MaterialRowTemplate"),
+                ItemTemplate = (DataTemplate)FindResource("MaterialRowTemplateNoIcons"),
                 Focusable = false
             };
             _rowsList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnMainRowButtonClick));
@@ -749,7 +763,7 @@ namespace MaterialScreen
             _ignoredList = new ItemsControl
             {
                 ItemsSource = _ignoredRows,
-                ItemTemplate = (DataTemplate)FindResource("IgnoredRowTemplate"),
+                ItemTemplate = (DataTemplate)FindResource("IgnoredRowTemplateNoIcons"),
                 Focusable = false
             };
             _ignoredList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnIgnoredRowButtonClick));
@@ -818,15 +832,38 @@ namespace MaterialScreen
                 Width = 26,
                 Height = 26,
                 Padding = new Thickness(0),
-                Margin = new Thickness(0, 0, 5, 0),
+                Margin = new Thickness(0, 0, 4, 0),
                 Content = MakeGlyph(GlyphSettings, 14.5, Palette.InkSoft),
                 ToolTip = "设置",
                 VerticalAlignment = VerticalAlignment.Center
             };
             _settingsButton.Click += OnSettingsClick;
             AutomationProperties.SetName(_settingsButton, "打开设置");
-            Grid.SetColumn(_settingsButton, 0);
-            footer.Children.Add(_settingsButton);
+
+            _textureGlyphText = MakeGlyph(GlyphPictures, 14.2, Palette.InkSoft);
+            _textureButton = new Button
+            {
+                Style = StyleOf("LinkButtonStyle"),
+                Width = 26,
+                Height = 26,
+                Padding = new Thickness(0),
+                Content = _textureGlyphText,
+                ToolTip = "显示物品贴图（从本机 Minecraft 读取）",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _textureButton.Click += OnTextureToggleClick;
+            AutomationProperties.SetName(_textureButton, "显示物品贴图");
+
+            StackPanel leftTools = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 5, 0)
+            };
+            leftTools.Children.Add(_settingsButton);
+            leftTools.Children.Add(_textureButton);
+            Grid.SetColumn(leftTools, 0);
+            footer.Children.Add(leftTools);
 
             _hintText = MakeText(string.Empty, 10.8, Palette.WarningText, FontWeights.Normal, UiFont);
             _hintText.TextWrapping = TextWrapping.Wrap;

@@ -339,19 +339,59 @@ internal static class UiSmoke
                   firstRowButtons.Any(x => object.Equals(x.Tag, "toggle")) &&
                   firstRowButtons.Count == 2,
                 "ui: each material row generates one ignore button and one circle button");
-            Check(rows.All(HasIconFile), "ui: every material row receives an icon file");
-            Image firstRowIcon = FindDescendant<Image>(firstContainer);
-            Check(firstRowIcon != null && firstRowIcon.ActualWidth >= 24 && firstRowIcon.IsHitTestVisible == false,
-                "ui: material texture is rendered before the item name");
             FrameworkElement windowRoot = (FrameworkElement)window.Content;
+            Button settingsButton = Field<Button>(window, "_settingsButton");
+            Button textureButton = Field<Button>(window, "_textureButton");
+            Point gearAt = settingsButton.TranslatePoint(new Point(0, 0), windowRoot);
+            Point textureButtonAt = textureButton.TranslatePoint(new Point(0, 0), windowRoot);
+            Check(Math.Abs(textureButtonAt.Y - gearAt.Y) < 0.5 && textureButtonAt.X > gearAt.X,
+                "ui: texture button sits directly to the right of the settings gear");
+            Check(!Field<bool>(window, "_showTextures") && textureButton.Tag == null &&
+                  ((SolidColorBrush)textureButton.Background).Color.A == 0 &&
+                  rows.All(row => string.IsNullOrEmpty(row.IconPath)) &&
+                  FindDescendant<Image>(firstContainer) == null,
+                "ui: textures are hidden by default, the button is not green and no icon files are requested");
             TextBlock headerTotal = Field<TextBlock>(window, "_headerTotalText");
             TextBlock headerStack = Field<TextBlock>(window, "_headerStackText");
             TextBlock mainTotalText = FindDescendants<TextBlock>(firstContainer).First(x => x.Text == "1575");
             TextBlock mainStackText = FindDescendants<TextBlock>(firstContainer).First(x => x.Text == "24x64+39");
             Check(Math.Abs(RightEdge(headerTotal, windowRoot) - RightEdge(mainTotalText, windowRoot)) < 0.51,
-                "ui: requirement total header right-aligns with material row values");
+                "ui: requirement total header aligns with rows before textures are enabled");
             Check(Math.Abs(RightEdge(headerStack, windowRoot) - RightEdge(mainStackText, windowRoot)) < 0.51,
-                "ui: stack header right-aligns with material stack badges");
+                "ui: stack header aligns with rows before textures are enabled");
+
+            ClickButton(window, textureButton);
+            Check(Field<bool>(window, "_showTextures") && object.Equals(textureButton.Tag, "active") &&
+                  ((SolidColorBrush)textureButton.Background).Color.A > 0 &&
+                  textureButton.ToolTip.ToString().IndexOf("隐藏", StringComparison.Ordinal) >= 0,
+                "ui: clicking the picture button turns it green and enables textures");
+            Check(rows.All(HasIconFile), "ui: every material row receives an icon file after textures are enabled");
+            firstContainer = (DependencyObject)rowsList.ItemContainerGenerator.ContainerFromItem(rows[0]);
+            Image firstRowIcon = FindDescendant<Image>(firstContainer);
+            Check(firstRowIcon != null && firstRowIcon.ActualWidth >= 24 && firstRowIcon.IsHitTestVisible == false,
+                "ui: material texture is rendered before the item name when enabled");
+            Render(window, Path.Combine(outputDirectory, "ui-textures.png"), clientWidth, clientHeight);
+            TextBlock texturedTotalText = FindDescendants<TextBlock>(firstContainer).First(x => x.Text == "1575");
+            TextBlock texturedStackText = FindDescendants<TextBlock>(firstContainer).First(x => x.Text == "24x64+39");
+            Check(Math.Abs(RightEdge(headerTotal, windowRoot) - RightEdge(texturedTotalText, windowRoot)) < 0.51 &&
+                  Math.Abs(RightEdge(headerStack, windowRoot) - RightEdge(texturedStackText, windowRoot)) < 0.51,
+                "ui: headers stay aligned after texture column is added");
+
+            ClickButton(window, textureButton);
+            DependencyObject plainContainer = (DependencyObject)rowsList.ItemContainerGenerator.ContainerFromItem(rows[0]);
+            Check(!Field<bool>(window, "_showTextures") && textureButton.Tag == null &&
+                  ((SolidColorBrush)textureButton.Background).Color.A == 0 &&
+                  FindDescendant<Image>(plainContainer) == null,
+                "ui: clicking the picture button again hides textures and clears its green state");
+            MainWindow reopenedWindow = new MainWindow();
+            FlushDispatcher();
+            ObservableCollection<MaterialRow> reopenedRows =
+                Field<ObservableCollection<MaterialRow>>(reopenedWindow, "_rows");
+            Check(reopenedRows.Count == 29 && !Field<bool>(reopenedWindow, "_showTextures") &&
+                  Field<Button>(reopenedWindow, "_textureButton").Tag == null &&
+                  reopenedRows.All(row => string.IsNullOrEmpty(row.IconPath)),
+                "ui: texture visibility is not remembered; a reopened window starts with textures off");
+            ClickButton(window, textureButton);
 
             Button pinButton = Field<Button>(window, "_pinButton");
             Button headerUpdateButton = Field<Button>(window, "_refreshButton");
@@ -385,9 +425,7 @@ internal static class UiSmoke
                   !Field<AppState>(window, "_state").Topmost,
                 "ui: first hotkey press shows and pins, second press unpins and dismisses");
 
-            Button settingsButton = Field<Button>(window, "_settingsButton");
             Grid settingsOverlay = Field<Grid>(window, "_settingsOverlay");
-            Point gearAt = settingsButton.TranslatePoint(new Point(0, 0), windowRoot);
             Check(settingsOverlay.Visibility == Visibility.Collapsed &&
                   gearAt.X <= 30 && gearAt.Y > windowRoot.ActualHeight * 0.85,
                 "ui: gear button starts at the bottom-left and settings page is hidden");
