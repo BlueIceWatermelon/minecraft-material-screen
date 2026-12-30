@@ -245,7 +245,7 @@ internal static class UiSmoke
             Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             MainWindow window = new MainWindow();
             const double clientWidth = 474;
-            const double clientHeight = 801;
+            const double clientHeight = 774;
 
             // 1. A fresh install has no hard-coded folder and invites the user to choose one.
             ObservableCollection<MaterialRow> rows = Field<ObservableCollection<MaterialRow>>(window, "_rows");

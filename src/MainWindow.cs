@@ -170,7 +170,7 @@ namespace MaterialScreen
         {
             Title = "材料小屏";
             Width = 490;
-            Height = 840;
+            Height = 813;
             MinWidth = 460;
             MinHeight = 660;
             Background = Palette.Canvas;
