@@ -15,6 +15,8 @@ $sources = @(
     (Join-Path $root 'src\MaterialFileScanner.cs'),
     (Join-Path $root 'src\StateStore.cs'),
     (Join-Path $root 'src\DesktopShortcut.cs'),
+    (Join-Path $root 'src\HotkeyConfig.cs'),
+    (Join-Path $root 'src\GlobalHotkey.cs'),
     (Join-Path $root 'tests\Tests.cs')
 )
 

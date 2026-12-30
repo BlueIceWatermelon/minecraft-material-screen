@@ -29,6 +29,8 @@ namespace MaterialScreen
         private const string GlyphError = "\uE783";
         private const string GlyphDocument = "\uE8A5";
         private const string GlyphEmptyFolder = "\uE838";
+        private const string GlyphSettings = "\uE713";
+        private const string GlyphBack = "\uE72B";
 
         private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI");
         private static readonly FontFamily NumberFont = new FontFamily("Bahnschrift");
@@ -126,6 +128,15 @@ namespace MaterialScreen
         private Button _emptyButton;
         private TextBlock _hintText;
         private Button _resetButton;
+        private Button _settingsButton;
+        private Grid _settingsOverlay;
+        private Button _settingsBackButton;
+        private Button _hotkeyCaptureButton;
+        private TextBlock _hotkeyHintText;
+        private Border _hotkeyKeyBadge;
+        private TextBlock _hotkeyKeyText;
+        private Button _restoreHotkeyButton;
+        private TextBlock _hotkeyStatusText;
         private Grid _confirmOverlay;
         private Button _confirmResetButton;
         private Button _confirmCancelButton;
@@ -274,6 +285,11 @@ namespace MaterialScreen
             {
                 Grid.SetRow(main.Children[i], i);
             }
+
+            _settingsOverlay = BuildSettingsOverlay();
+            _settingsOverlay.Visibility = Visibility.Collapsed;
+            Panel.SetZIndex(_settingsOverlay, 15);
+            shell.Children.Add(_settingsOverlay);
 
             _confirmOverlay = BuildConfirmOverlay();
             Panel.SetZIndex(_confirmOverlay, 20);
@@ -791,15 +807,32 @@ namespace MaterialScreen
         private Grid BuildFooter()
         {
             Grid footer = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _settingsButton = new Button
+            {
+                Style = StyleOf("LinkButtonStyle"),
+                Width = 26,
+                Height = 26,
+                Padding = new Thickness(0),
+                Margin = new Thickness(0, 0, 5, 0),
+                Content = MakeGlyph(GlyphSettings, 14.5, Palette.InkSoft),
+                ToolTip = "设置",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _settingsButton.Click += OnSettingsClick;
+            AutomationProperties.SetName(_settingsButton, "打开设置");
+            Grid.SetColumn(_settingsButton, 0);
+            footer.Children.Add(_settingsButton);
 
             _hintText = MakeText("点圆圈打勾并排到队尾；再点一次取消，也会重新排队。", 10.8, Palette.Muted, FontWeights.Normal, UiFont);
             _hintText.TextWrapping = TextWrapping.Wrap;
             _hintText.LineHeight = 17;
             _hintText.Margin = new Thickness(0, 0, 8, 0);
             _hintText.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(_hintText, 0);
+            Grid.SetColumn(_hintText, 1);
             footer.Children.Add(_hintText);
 
             _resetButton = new Button
@@ -810,9 +843,135 @@ namespace MaterialScreen
                 VerticalAlignment = VerticalAlignment.Center
             };
             _resetButton.Click += OnResetClick;
-            Grid.SetColumn(_resetButton, 1);
+            Grid.SetColumn(_resetButton, 2);
             footer.Children.Add(_resetButton);
             return footer;
+        }
+
+        private Grid BuildSettingsOverlay()
+        {
+            Grid overlay = new Grid
+            {
+                Background = Palette.Canvas,
+                Visibility = Visibility.Collapsed
+            };
+            Grid page = new Grid { Margin = new Thickness(24, 18, 24, 16) };
+            page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            Grid header = new Grid { Height = 42 };
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _settingsBackButton = new Button
+            {
+                Style = StyleOf("IconButtonStyle"),
+                Content = MakeGlyph(GlyphBack, 14, Palette.InkSoft),
+                ToolTip = "返回材料小屏",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _settingsBackButton.Click += OnSettingsBackClick;
+            AutomationProperties.SetName(_settingsBackButton, "返回材料小屏");
+            Grid.SetColumn(_settingsBackButton, 0);
+            header.Children.Add(_settingsBackButton);
+
+            StackPanel titleStack = new StackPanel
+            {
+                Margin = new Thickness(11, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            titleStack.Children.Add(MakeText("设置", 19.5, Palette.Ink, FontWeights.Bold, UiFont));
+            TextBlock subtitle = MakeText("快捷键", 9.3, Palette.Faint, FontWeights.SemiBold, UiFont);
+            subtitle.Margin = new Thickness(1, 2, 0, 0);
+            titleStack.Children.Add(subtitle);
+            Grid.SetColumn(titleStack, 1);
+            header.Children.Add(titleStack);
+            Grid.SetRow(header, 0);
+            page.Children.Add(header);
+
+            TextBlock section = MakeText("快捷键", 11.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            section.Margin = new Thickness(0, 20, 0, 8);
+            Grid.SetRow(section, 1);
+            page.Children.Add(section);
+
+            Grid row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _hotkeyCaptureButton = new Button
+            {
+                Style = StyleOf("SelectorButtonStyle"),
+                Height = 64,
+                Padding = new Thickness(13, 0, 12, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = "点击后按下新的快捷键；按 Esc 退出设置"
+            };
+            _hotkeyCaptureButton.Click += OnHotkeyCaptureClick;
+            AutomationProperties.SetName(_hotkeyCaptureButton, "设置置顶快捷键");
+
+            Grid captureContent = new Grid();
+            captureContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            captureContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            textStack.Children.Add(MakeText("置顶快捷键", 13.5, Palette.Ink, FontWeights.SemiBold, UiFont));
+            _hotkeyHintText = MakeText("点击这里，然后按下新的快捷键", 10.5, Palette.Muted, FontWeights.Normal, UiFont);
+            _hotkeyHintText.Margin = new Thickness(0, 3, 0, 0);
+            textStack.Children.Add(_hotkeyHintText);
+            Grid.SetColumn(textStack, 0);
+            captureContent.Children.Add(textStack);
+
+            _hotkeyKeyBadge = new Border
+            {
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(10, 5, 10, 5),
+                Margin = new Thickness(10, 0, 0, 0),
+                MinWidth = 54,
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = Palette.NavTrack,
+                BorderBrush = Palette.Border,
+                BorderThickness = new Thickness(1)
+            };
+            _hotkeyKeyText = MakeText("`", 13, Palette.Ink, FontWeights.SemiBold,
+                new FontFamily("Bahnschrift, Microsoft YaHei UI"));
+            _hotkeyKeyText.HorizontalAlignment = HorizontalAlignment.Center;
+            _hotkeyKeyBadge.Child = _hotkeyKeyText;
+            Grid.SetColumn(_hotkeyKeyBadge, 1);
+            captureContent.Children.Add(_hotkeyKeyBadge);
+            _hotkeyCaptureButton.Content = captureContent;
+            Grid.SetColumn(_hotkeyCaptureButton, 0);
+            row.Children.Add(_hotkeyCaptureButton);
+
+            _restoreHotkeyButton = new Button
+            {
+                Style = StyleOf("SecondaryButtonStyle"),
+                Content = "恢复默认",
+                MinWidth = 72,
+                Height = 36,
+                Padding = new Thickness(12, 0, 12, 0),
+                Margin = new Thickness(10, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = "恢复默认快捷键 `"
+            };
+            _restoreHotkeyButton.Click += OnRestoreDefaultHotkeyClick;
+            AutomationProperties.SetName(_restoreHotkeyButton, "恢复默认置顶快捷键");
+            Grid.SetColumn(_restoreHotkeyButton, 1);
+            row.Children.Add(_restoreHotkeyButton);
+            Grid.SetRow(row, 2);
+            page.Children.Add(row);
+
+            _hotkeyStatusText = MakeText("按 Esc 可以返回主界面。", 11, Palette.Muted, FontWeights.Normal, UiFont);
+            _hotkeyStatusText.TextWrapping = TextWrapping.Wrap;
+            _hotkeyStatusText.LineHeight = 18;
+            _hotkeyStatusText.Margin = new Thickness(0, 10, 0, 0);
+            _hotkeyStatusText.HorizontalAlignment = HorizontalAlignment.Left;
+            Grid.SetRow(_hotkeyStatusText, 3);
+            page.Children.Add(_hotkeyStatusText);
+
+            overlay.Children.Add(page);
+            return overlay;
         }
 
         private Grid BuildConfirmOverlay()

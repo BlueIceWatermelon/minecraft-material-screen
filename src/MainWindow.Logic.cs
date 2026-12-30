@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -12,14 +13,69 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Interop;
 using System.Windows.Threading;
 
 namespace MaterialScreen
 {
     public sealed partial class MainWindow
     {
+        private const int PinHotkeyId = 0x4D53;
         private string _saveErrorDetail;
         private string _shortcutError;
+        private IntPtr _hotkeyWindowHandle = IntPtr.Zero;
+        private HwndSource _hotkeySource;
+        private bool _hotkeyRegistered;
+        private bool _hotkeyCapturing;
+        private string _hotkeyRegistrationError;
+
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            _hotkeyWindowHandle = new WindowInteropHelper(this).Handle;
+            _hotkeySource = HwndSource.FromHwnd(_hotkeyWindowHandle);
+            if (_hotkeySource != null)
+            {
+                _hotkeySource.AddHook(HotkeyWndProc);
+            }
+
+            string error;
+            if (TryRegisterHotkey(CurrentHotkeyModifiers, CurrentHotkeyVirtualKey, out error))
+            {
+                _hotkeyRegistrationError = null;
+                SetHotkeyStatus("按 Esc 可以返回主界面。", Palette.Muted);
+            }
+            else
+            {
+                _hotkeyRegistrationError = error;
+                SetHotkeyStatus(error, Palette.WarningText);
+            }
+
+            UpdateHotkeyUi();
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            UnregisterCurrentHotkey();
+            if (_hotkeySource != null)
+            {
+                _hotkeySource.RemoveHook(HotkeyWndProc);
+                _hotkeySource = null;
+            }
+
+            base.OnClosed(e);
+        }
+
+        private IntPtr HotkeyWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == GlobalHotkey.WmHotkey && wParam.ToInt32() == PinHotkeyId)
+            {
+                TogglePinFromHotkey();
+                handled = true;
+            }
+
+            return IntPtr.Zero;
+        }
 
         private void LoadInitialState()
         {
@@ -736,6 +792,13 @@ namespace MaterialScreen
             SaveStateSafe();
         }
 
+        private void TogglePinFromHotkey()
+        {
+            _state.Topmost = !_state.Topmost;
+            ApplyPinState();
+            SaveStateSafe();
+        }
+
         private void ApplyPinState()
         {
             Topmost = _state.Topmost;
@@ -750,6 +813,243 @@ namespace MaterialScreen
                 ? "已固定在最前 · 点击取消固定"
                 : "固定在最前（窗口化或无边框全屏游戏时对照材料）";
             AutomationProperties.SetName(_pinButton, _state.Topmost ? "取消窗口置顶" : "将窗口固定在最前");
+        }
+
+        private uint CurrentHotkeyModifiers
+        {
+            get { return HotkeyConfig.NormalizeModifiers(_state.PinHotkeyModifiers); }
+        }
+
+        private int CurrentHotkeyVirtualKey
+        {
+            get { return HotkeyConfig.NormalizeVirtualKey(_state.PinHotkeyKey); }
+        }
+
+        private void OnSettingsClick(object sender, RoutedEventArgs e)
+        {
+            CloseFilePopup();
+            HideConfirmReset(false);
+            _hotkeyCapturing = false;
+            UpdateHotkeyUi();
+            SetHotkeyStatus(
+                string.IsNullOrEmpty(_hotkeyRegistrationError) ? "按 Esc 可以返回主界面。" : _hotkeyRegistrationError,
+                string.IsNullOrEmpty(_hotkeyRegistrationError) ? Palette.Muted : Palette.WarningText);
+            _settingsOverlay.Visibility = Visibility.Visible;
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate
+            {
+                _settingsBackButton.Focus();
+            }));
+        }
+
+        private void OnSettingsBackClick(object sender, RoutedEventArgs e)
+        {
+            CloseSettings();
+        }
+
+        private void CloseSettings()
+        {
+            if (_hotkeyCapturing)
+            {
+                CancelHotkeyCapture();
+            }
+
+            _settingsOverlay.Visibility = Visibility.Collapsed;
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate
+            {
+                _settingsButton.Focus();
+            }));
+        }
+
+        private void OnHotkeyCaptureClick(object sender, RoutedEventArgs e)
+        {
+            if (_hotkeyCapturing)
+            {
+                CancelHotkeyCapture();
+                return;
+            }
+
+            // Suspend the old global hotkey while recording so pressing it can be captured safely.
+            UnregisterCurrentHotkey();
+            _hotkeyCapturing = true;
+            UpdateHotkeyUi();
+            SetHotkeyStatus("正在设置：按下新的按键组合，按 Esc 退出。", Palette.Muted);
+            _hotkeyCaptureButton.Focus();
+        }
+
+        private void OnRestoreDefaultHotkeyClick(object sender, RoutedEventArgs e)
+        {
+            _hotkeyCapturing = false;
+            ApplyHotkey(0, HotkeyConfig.DefaultVirtualKey, true);
+        }
+
+        private void CancelHotkeyCapture()
+        {
+            if (!_hotkeyCapturing)
+            {
+                return;
+            }
+
+            _hotkeyCapturing = false;
+            string error;
+            if (TryRegisterHotkey(CurrentHotkeyModifiers, CurrentHotkeyVirtualKey, out error))
+            {
+                _hotkeyRegistrationError = null;
+                SetHotkeyStatus("已取消修改，当前快捷键：" +
+                                HotkeyConfig.Format(CurrentHotkeyModifiers, CurrentHotkeyVirtualKey), Palette.Muted);
+            }
+            else
+            {
+                _hotkeyRegistrationError = error;
+                SetHotkeyStatus(error, Palette.WarningText);
+            }
+
+            UpdateHotkeyUi();
+            _hotkeyCaptureButton.Focus();
+        }
+
+        /// <summary>Handles the key pressed while recording. Returns true when the key is consumed.</summary>
+        private bool HandleHotkeyCaptureInput(Key key, ModifierKeys modifiers)
+        {
+            if (key == Key.Escape)
+            {
+                CancelHotkeyCapture();
+                return true;
+            }
+
+            if (key == Key.None || IsHotkeyModifierKey(key))
+            {
+                return true;
+            }
+
+            if ((modifiers & ModifierKeys.Windows) != 0)
+            {
+                SetHotkeyStatus("暂不支持 Win 键组合，换一个试试。", Palette.WarningText);
+                return true;
+            }
+
+            if (key == Key.DeadCharProcessed || key == Key.ImeProcessed)
+            {
+                SetHotkeyStatus("这个按键不支持，换一个试试。", Palette.WarningText);
+                return true;
+            }
+
+            int virtualKey = KeyInterop.VirtualKeyFromKey(key);
+            if (virtualKey <= 0)
+            {
+                SetHotkeyStatus("这个按键不支持，换一个试试。", Palette.WarningText);
+                return true;
+            }
+
+            uint winModifiers = (uint)(modifiers & (ModifierKeys.Alt | ModifierKeys.Control | ModifierKeys.Shift));
+            ApplyHotkey(winModifiers, virtualKey, false);
+            return true;
+        }
+
+        private static bool IsHotkeyModifierKey(Key key)
+        {
+            return key == Key.LeftAlt || key == Key.RightAlt ||
+                   key == Key.LeftCtrl || key == Key.RightCtrl ||
+                   key == Key.LeftShift || key == Key.RightShift ||
+                   key == Key.LWin || key == Key.RWin ||
+                   key == Key.System;
+        }
+
+        private void ApplyHotkey(uint modifiers, int virtualKey, bool restoredDefault)
+        {
+            uint oldModifiers = CurrentHotkeyModifiers;
+            int oldVirtualKey = CurrentHotkeyVirtualKey;
+            string error;
+            if (TryRegisterHotkey(modifiers, virtualKey, out error))
+            {
+                _hotkeyRegistrationError = null;
+                _state.PinHotkeyModifiers = (int)modifiers;
+                _state.PinHotkeyKey = virtualKey;
+                _hotkeyCapturing = false;
+                SaveStateSafe();
+                UpdateHotkeyUi();
+                SetHotkeyStatus(
+                    (restoredDefault ? "已恢复默认快捷键：" : "已保存快捷键：") +
+                    HotkeyConfig.Format(modifiers, virtualKey),
+                    Palette.Accent);
+                return;
+            }
+
+            string fallbackError;
+            TryRegisterHotkey(oldModifiers, oldVirtualKey, out fallbackError);
+            _hotkeyRegistrationError = string.IsNullOrEmpty(fallbackError) ? null : fallbackError;
+            _hotkeyCapturing = false;
+            UpdateHotkeyUi();
+            SetHotkeyStatus(
+                error + " 已保留原快捷键 " + HotkeyConfig.Format(oldModifiers, oldVirtualKey) + "。",
+                Palette.WarningText);
+        }
+
+        private bool TryRegisterHotkey(uint modifiers, int virtualKey, out string error)
+        {
+            UnregisterCurrentHotkey();
+            error = null;
+            if (_hotkeyWindowHandle == IntPtr.Zero)
+            {
+                // Headless UI tests have no HWND yet; SourceInitialized registers the saved key.
+                return true;
+            }
+
+            if (GlobalHotkey.RegisterHotKey(_hotkeyWindowHandle, PinHotkeyId, modifiers, (uint)virtualKey))
+            {
+                _hotkeyRegistered = true;
+                return true;
+            }
+
+            error = GlobalHotkey.GetRegistrationError(Marshal.GetLastWin32Error());
+            return false;
+        }
+
+        private void UnregisterCurrentHotkey()
+        {
+            if (_hotkeyRegistered && _hotkeyWindowHandle != IntPtr.Zero)
+            {
+                GlobalHotkey.UnregisterHotKey(_hotkeyWindowHandle, PinHotkeyId);
+            }
+
+            _hotkeyRegistered = false;
+        }
+
+        private void UpdateHotkeyUi()
+        {
+            if (_hotkeyCaptureButton == null || _hotkeyKeyBadge == null)
+            {
+                return;
+            }
+
+            if (_hotkeyCapturing)
+            {
+                _hotkeyHintText.Text = "现在按下新的快捷键，按 Esc 退出";
+                _hotkeyHintText.Foreground = Palette.Accent;
+                _hotkeyKeyText.Text = "请按键…";
+                _hotkeyKeyText.Foreground = Palette.Accent;
+                _hotkeyKeyBadge.Background = Palette.AccentSoft;
+                _hotkeyKeyBadge.BorderBrush = Palette.Accent;
+            }
+            else
+            {
+                _hotkeyHintText.Text = "点击这里，然后按下新的快捷键";
+                _hotkeyHintText.Foreground = Palette.Muted;
+                _hotkeyKeyText.Text = HotkeyConfig.Format(CurrentHotkeyModifiers, CurrentHotkeyVirtualKey);
+                _hotkeyKeyText.Foreground = Palette.Ink;
+                _hotkeyKeyBadge.Background = Palette.NavTrack;
+                _hotkeyKeyBadge.BorderBrush = Palette.Border;
+            }
+        }
+
+        private void SetHotkeyStatus(string message, Brush color)
+        {
+            if (_hotkeyStatusText == null)
+            {
+                return;
+            }
+
+            _hotkeyStatusText.Text = message;
+            _hotkeyStatusText.Foreground = color;
         }
 
         private void OnEmptyActionClick(object sender, RoutedEventArgs e)
@@ -1190,6 +1490,25 @@ namespace MaterialScreen
 
         private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (_hotkeyCapturing)
+            {
+                Key capturedKey = e.Key == Key.System ? e.SystemKey : e.Key;
+                HandleHotkeyCaptureInput(capturedKey, Keyboard.Modifiers);
+                e.Handled = true;
+                return;
+            }
+
+            if (_settingsOverlay != null && _settingsOverlay.Visibility == Visibility.Visible)
+            {
+                if (e.Key == Key.Escape)
+                {
+                    CloseSettings();
+                    e.Handled = true;
+                }
+
+                return;
+            }
+
             if (e.Key != Key.Escape)
             {
                 return;

@@ -65,6 +65,7 @@ internal static class Tests
                 : Path.Combine(Environment.CurrentDirectory, @"tests\fixtures\material_list_sample.txt");
             TestParser(fixture);
             TestFormatting();
+            TestHotkeyConfig();
             TestQueue();
             TestUpdateSort();
             TestRestoreAndMerge();
@@ -138,6 +139,26 @@ internal static class Tests
         Eq("63", MaterialQueue.FormatStacks(63), "stacks: below one stack");
         Eq("4", MaterialQueue.FormatStacks(4), "stacks: single digits");
         Eq("0", MaterialQueue.FormatStacks(0), "stacks: zero");
+    }
+
+    private static void TestHotkeyConfig()
+    {
+        Eq("`", HotkeyConfig.Format(0, HotkeyConfig.DefaultVirtualKey),
+            "hotkey: default shortcut is the backtick key");
+        Eq("Ctrl+M", HotkeyConfig.Format(HotkeyConfig.ControlModifier, 0x4D),
+            "hotkey: Ctrl+M is formatted with a plus separator");
+        Eq("Ctrl+Alt+Shift+F1",
+            HotkeyConfig.Format(HotkeyConfig.ControlModifier | HotkeyConfig.AltModifier | HotkeyConfig.ShiftModifier, 0x70),
+            "hotkey: multiple modifiers keep a stable Ctrl/Alt/Shift order");
+        Eq("Shift+`", HotkeyConfig.Format(HotkeyConfig.ShiftModifier, 0xC0),
+            "hotkey: punctuation keys can be combined with modifiers");
+        Eq("1", HotkeyConfig.GetKeyName(0x31), "hotkey: digit keys use their plain number");
+        Eq(0x0007u, HotkeyConfig.NormalizeModifiers(-1),
+            "hotkey: unsupported modifier bits are stripped");
+        Eq(HotkeyConfig.DefaultVirtualKey, HotkeyConfig.NormalizeVirtualKey(0),
+            "hotkey: missing virtual key falls back to backtick");
+        Eq(0x4D, HotkeyConfig.NormalizeVirtualKey(0x4D),
+            "hotkey: a saved virtual key is preserved");
     }
 
     private static ParsedMaterialList FourItems()
@@ -306,6 +327,8 @@ internal static class Tests
             state.LastFile = state.LastFolder + @"\material_list_test.txt";
             state.Topmost = true;
             state.ShortcutCreated = true;
+            state.PinHotkeyModifiers = (int)HotkeyConfig.ControlModifier;
+            state.PinHotkeyKey = 0x4D;
             FileProgress progress = new FileProgress();
             progress.Queue = new List<string> { "脚手架", "平滑石头台阶" };
             progress.Checked = new List<string> { "平滑石头台阶" };
@@ -321,6 +344,9 @@ internal static class Tests
             Eq(state.LastFile, loaded.LastFile, "state: last file round-trips");
             Check(loaded.Topmost, "state: always-on-top preference round-trips");
             Check(loaded.ShortcutCreated, "state: first-run shortcut flag round-trips");
+            Eq(0x4D, loaded.PinHotkeyKey, "state: custom pin hotkey round-trips");
+            Eq((int)HotkeyConfig.ControlModifier, loaded.PinHotkeyModifiers,
+                "state: custom pin hotkey modifiers round-trip");
             FileProgress restored = loaded.Files[StateStore.PathKey(state.LastFile)];
             Check(restored != null, "state: progress entry found case-insensitively");
             Eq("脚手架,平滑石头台阶", string.Join(",", restored.Queue.ToArray()), "state: queue order round-trips");
@@ -340,6 +366,9 @@ internal static class Tests
             Eq(2, legacy.Version, "state: legacy state upgraded in memory");
             Check(!legacy.Topmost, "state: legacy state defaults to not always-on-top");
             Check(!legacy.ShortcutCreated, "state: legacy state still needs its first shortcut");
+            Eq(HotkeyConfig.DefaultVirtualKey, legacy.PinHotkeyKey,
+                "state: legacy state defaults to the backtick pin hotkey");
+            Eq(0, legacy.PinHotkeyModifiers, "state: legacy pin hotkey has no modifiers");
 
             File.WriteAllText(store.StateFilePath, "{ this is not json", Encoding.UTF8);
             AppState bad = new StateStore(scratch).Load();

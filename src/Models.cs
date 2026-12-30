@@ -152,11 +152,14 @@ namespace MaterialScreen
         public string LastFile { get; set; }
         public bool Topmost { get; set; }
         public bool ShortcutCreated { get; set; }
+        public int PinHotkeyModifiers { get; set; }
+        public int PinHotkeyKey { get; set; }
         public Dictionary<string, FileProgress> Files { get; set; }
 
         public AppState()
         {
             Version = 2;
+            PinHotkeyKey = HotkeyConfig.DefaultVirtualKey;
             Files = new Dictionary<string, FileProgress>(StringComparer.OrdinalIgnoreCase);
         }
     }

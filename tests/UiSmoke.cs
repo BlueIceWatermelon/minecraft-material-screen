@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -362,6 +363,57 @@ internal static class UiSmoke
                   !Field<AppState>(window, "_state").Topmost &&
                   pinButton.ToolTip.ToString().IndexOf("固定在最前", StringComparison.Ordinal) >= 0,
                 "ui: clicking pin again releases always-on-top and clears preference");
+            Invoke(window, "TogglePinFromHotkey");
+            bool hotkeyPinned = window.Topmost && object.Equals(pinButton.Tag, "active");
+            Invoke(window, "TogglePinFromHotkey");
+            Check(hotkeyPinned && !window.Topmost && pinButton.Tag == null,
+                "ui: global hotkey action toggles always-on-top both ways");
+
+            Button settingsButton = Field<Button>(window, "_settingsButton");
+            Grid settingsOverlay = Field<Grid>(window, "_settingsOverlay");
+            Point gearAt = settingsButton.TranslatePoint(new Point(0, 0), windowRoot);
+            Check(settingsOverlay.Visibility == Visibility.Collapsed &&
+                  gearAt.X <= 30 && gearAt.Y > windowRoot.ActualHeight * 0.85,
+                "ui: gear button starts at the bottom-left and settings page is hidden");
+            ClickButton(window, settingsButton);
+            Check(settingsOverlay.Visibility == Visibility.Visible,
+                "ui: clicking gear opens the full-page settings overlay");
+            TextBlock hotkeyKeyText = Field<TextBlock>(window, "_hotkeyKeyText");
+            TextBlock hotkeyStatus = Field<TextBlock>(window, "_hotkeyStatusText");
+            Button hotkeyCaptureButton = Field<Button>(window, "_hotkeyCaptureButton");
+            Button restoreHotkeyButton = Field<Button>(window, "_restoreHotkeyButton");
+            Button settingsBackButton = Field<Button>(window, "_settingsBackButton");
+            Check(hotkeyKeyText.Text == "`", "ui: hotkey row shows the default backtick shortcut");
+            Render(window, Path.Combine(outputDirectory, "ui-settings.png"), clientWidth, clientHeight);
+
+            ClickButton(window, hotkeyCaptureButton);
+            Check(Field<bool>(window, "_hotkeyCapturing") && hotkeyKeyText.Text == "请按键…",
+                "ui: clicking the hotkey row enters key-recording mode");
+            Render(window, Path.Combine(outputDirectory, "ui-settings-recording.png"), clientWidth, clientHeight);
+            Invoke(window, "HandleHotkeyCaptureInput", Key.Escape, ModifierKeys.None);
+            FlushDispatcher();
+            Check(!Field<bool>(window, "_hotkeyCapturing") && hotkeyKeyText.Text == "`",
+                "ui: Esc exits recording without changing the current hotkey");
+
+            ClickButton(window, hotkeyCaptureButton);
+            Invoke(window, "HandleHotkeyCaptureInput", Key.M, ModifierKeys.Control);
+            FlushDispatcher();
+            AppState hotkeyState = Field<AppState>(window, "_state");
+            Check(!Field<bool>(window, "_hotkeyCapturing") && hotkeyKeyText.Text == "Ctrl+M" &&
+                  hotkeyState.PinHotkeyModifiers == (int)HotkeyConfig.ControlModifier &&
+                  hotkeyState.PinHotkeyKey == 0x4D,
+                "ui: pressing Ctrl+M saves the combined hotkey and exits recording");
+            Check(hotkeyStatus.Text.IndexOf("已保存快捷键：Ctrl+M", StringComparison.Ordinal) >= 0,
+                "ui: settings page confirms the saved hotkey");
+            Render(window, Path.Combine(outputDirectory, "ui-settings-hotkey.png"), clientWidth, clientHeight);
+
+            ClickButton(window, restoreHotkeyButton);
+            Check(hotkeyKeyText.Text == "`" && hotkeyState.PinHotkeyModifiers == 0 &&
+                  hotkeyState.PinHotkeyKey == HotkeyConfig.DefaultVirtualKey,
+                "ui: restore-default button resets the hotkey to backtick");
+            ClickButton(window, settingsBackButton);
+            Check(settingsOverlay.Visibility == Visibility.Collapsed,
+                "ui: settings back button returns to the material screen");
 
             // 2. Drive real routed Click events through the rendered row buttons.
             MaterialRow first = rows[0];
