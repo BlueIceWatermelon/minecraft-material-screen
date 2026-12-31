@@ -1,6 +1,6 @@
 # 材料小屏 · v0.4.0
 
-把 Litematica 投影材料列表变成一张可以逐项勾选、忽略、自动排队的小屏。本软件注重轻量化。
+本软件注重轻量化设计，把 Litematica 投影材料列表变成一张可以逐项勾选、忽略、自动排队的小屏。
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f6b54.svg)](LICENSE)
 
