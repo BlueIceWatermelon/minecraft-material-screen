@@ -439,6 +439,7 @@ internal static class UiSmoke
             const double clientHeight = 774;
             Grid shell = Field<Grid>(window, "_shell");
             Grid hitTestUnderlay = Field<Grid>(window, "_hitTestUnderlay");
+            Canvas animationLayer = Field<Canvas>(window, "_animationLayer");
             Border frameOuter = Field<Border>(window, "_windowFrameOuter");
             Border frameInner = Field<Border>(window, "_windowFrameInner");
             Button minimizeButton = Field<Button>(window, "_minimizeButton");
@@ -457,6 +458,8 @@ internal static class UiSmoke
                   Panel.GetZIndex(hitTestUnderlay) < 0 &&
                   BrushAlpha(hitTestUnderlay.Background) == 0,
                 "ui: normal mode keeps a non-painted hit-test underlay behind the content");
+            Check(animationLayer != null && !animationLayer.IsHitTestVisible && animationLayer.ClipToBounds,
+                "ui: the check animation uses a clipped, non-interactive transient layer");
             Grid confirmOverlayField = Field<Grid>(window, "_confirmOverlay");
             Check(frameOuter != null && frameInner != null &&
                   !frameOuter.IsHitTestVisible && !frameInner.IsHitTestVisible &&

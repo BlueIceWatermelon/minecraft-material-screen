@@ -1271,9 +1271,14 @@ namespace MaterialScreen
 
         private void ToggleMainRow(MaterialRow row)
         {
+            var checkGhost = !row.IsChecked ? PrepareCheckGhost(row) : null;
             MaterialQueue.ToggleAndMoveToEnd(_rows, row);
             PersistProgress();
             UpdateChrome();
+            if (checkGhost != null)
+            {
+                RunCheckGhostAnimation(checkGhost);
+            }
         }
 
         private void RestoreIgnoredMain(MaterialRow row, bool asChecked)

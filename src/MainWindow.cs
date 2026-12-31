@@ -13,6 +13,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
@@ -86,6 +87,7 @@ namespace MaterialScreen
         private Button _closeButton;
         private Grid _shell;
         private Grid _hitTestUnderlay;
+        private Canvas _animationLayer;
         private Border _windowFrameOuter;
         private Border _windowFrameInner;
         private Border _navBar;
@@ -341,6 +343,14 @@ namespace MaterialScreen
             Panel.SetZIndex(_hitTestUnderlay, -10);
             _shell.Children.Add(_hitTestUnderlay);
 
+            _animationLayer = new Canvas
+            {
+                IsHitTestVisible = false,
+                ClipToBounds = true
+            };
+            Panel.SetZIndex(_animationLayer, 12);
+            _shell.Children.Add(_animationLayer);
+
             for (int i = 0; i < 7; i++)
             {
                 main.RowDefinitions.Add(new RowDefinition
@@ -393,6 +403,91 @@ namespace MaterialScreen
             Panel.SetZIndex(_windowFrameInner, 31);
             _shell.Children.Add(_windowFrameInner);
             Content = _shell;
+        }
+
+        private Rectangle PrepareCheckGhost(MaterialRow row)
+        {
+            if (!IsVisible || _animationLayer == null || _rowsList == null || row == null)
+            {
+                return null;
+            }
+
+            FrameworkElement container =
+                _rowsList.ItemContainerGenerator.ContainerFromItem(row) as FrameworkElement;
+            if (container == null || container.ActualWidth <= 0 || container.ActualHeight <= 0)
+            {
+                return null;
+            }
+
+            try
+            {
+                Point origin = container.TranslatePoint(new Point(0, 0), _animationLayer);
+                VisualBrush brush = new VisualBrush(container)
+                {
+                    Stretch = Stretch.Fill
+                };
+                Rectangle ghost = new Rectangle
+                {
+                    Width = container.ActualWidth,
+                    Height = container.ActualHeight,
+                    Fill = brush,
+                    IsHitTestVisible = false,
+                    RenderTransform = new TranslateTransform(0, 0)
+                };
+                Canvas.SetLeft(ghost, origin.X);
+                Canvas.SetTop(ghost, origin.Y);
+                _animationLayer.Children.Add(ghost);
+                return ghost;
+            }
+            catch
+            {
+                // A snapshot is only a short visual flourish; the check itself must never fail.
+                return null;
+            }
+        }
+
+        private void RunCheckGhostAnimation(Rectangle ghost)
+        {
+            if (ghost == null)
+            {
+                return;
+            }
+
+            VisualBrush brush = ghost.Fill as VisualBrush;
+            TranslateTransform slide = ghost.RenderTransform as TranslateTransform;
+            if (slide == null)
+            {
+                if (_animationLayer != null)
+                {
+                    _animationLayer.Children.Remove(ghost);
+                }
+
+                return;
+            }
+
+            TimeSpan duration = TimeSpan.FromMilliseconds(180);
+            DoubleAnimation fade = new DoubleAnimation(1.0, 0.0, duration)
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
+            };
+            DoubleAnimation moveLeft = new DoubleAnimation(0.0, -22.0, duration)
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            fade.Completed += delegate
+            {
+                if (_animationLayer != null)
+                {
+                    _animationLayer.Children.Remove(ghost);
+                }
+
+                if (brush != null)
+                {
+                    brush.Visual = null;
+                }
+            };
+            ghost.BeginAnimation(UIElement.OpacityProperty, fade);
+            slide.BeginAnimation(TranslateTransform.XProperty, moveLeft);
         }
 
         private Grid BuildHeader()
