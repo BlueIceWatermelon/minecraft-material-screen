@@ -38,23 +38,23 @@ namespace MaterialScreen
 
         private static readonly string[] ThemeBorderKeys = new string[]
         {
-            "UiBorderBrush", "UiSubtleBorderBrush", "UiCardCheckedBorderBrush", "UiIgnoredBorderBrush",
-            "UiSecondaryBorderBrush", "UiSecondaryHoverBorderBrush",
+            "UiBorderBrush", "UiSecondaryBorderBrush", "UiSecondaryHoverBorderBrush",
             "UiSelectorBorderBrush", "UiSelectorHoverBorderBrush",
             "UiNavActiveBorderBrush", "UiNavActiveHoverBorderBrush", "UiAccentBorderBrush"
         };
 
-        private static readonly string[] ThemeChromeKeys = new string[]
+        private static readonly string[] ThemePreservedKeys = new string[]
         {
             "UiWindowFrameOuterBrush", "UiWindowFrameInnerBrush",
             "UiIconButtonFillBrush", "UiIconButtonBorderBrush",
             "UiIconHoverBrush", "UiIconPressedBrush", "UiIconHoverBorderBrush",
             "UiPinActiveBrush", "UiPinActiveBorderBrush",
             "UiLinkFillBrush", "UiLinkBorderBrush", "UiLinkHoverBrush", "UiLinkPressedBrush",
-            "UiActiveFillBrush", "UiChromeDisabledOpacity"
+            "UiActiveFillBrush", "UiChromeDisabledOpacity",
+            "UiSubtleBorderBrush", "UiCardCheckedBorderBrush", "UiIgnoredBorderBrush"
         };
 
-        private static readonly string[] ThemeChromeTransparentKeys = new string[]
+        private static readonly string[] ThemePreservedTransparentKeys = new string[]
         {
             "UiWindowFrameOuterTransparentBrush", "UiWindowFrameInnerTransparentBrush",
             "UiIconButtonFillTransparentBrush", "UiIconButtonBorderTransparentBrush",
@@ -63,12 +63,19 @@ namespace MaterialScreen
             "UiPinActiveBorderTransparentBrush", "UiLinkFillTransparentBrush",
             "UiLinkBorderTransparentBrush", "UiLinkHoverTransparentBrush",
             "UiLinkPressedTransparentBrush", "UiActiveFillTransparentBrush",
-            "UiChromeDisabledOpacityTransparent"
+            "UiChromeDisabledOpacityTransparent", "UiSubtleBorderTransparentBrush",
+            "UiCardCheckedBorderTransparentBrush", "UiIgnoredBorderTransparentBrush"
         };
 
         private static readonly string[] ThemeForegroundKeys = new string[]
         {
-            "UiPrimaryForegroundBrush", "UiCheckMarkBrush", "UiLogoBarBrush", "UiLogoCircleBrush"
+            "UiPrimaryForegroundBrush", "UiCheckMarkBrush", "UiLogoBarBrush", "UiLogoCircleBrush",
+            "UiTextInkBrush", "UiTextInkSoftBrush", "UiTextMutedBrush", "UiTextFaintBrush",
+            "UiTextAccentBrush", "UiTextIgnoredBrush", "UiTextErrorBrush", "UiTextWarningBrush",
+            "UiTextSecondaryBrush", "UiTextIconButtonBrush", "UiTextRowBrush", "UiTextLinkBrush",
+            "UiTextIgnoreBrush", "UiTextIgnoreHoverBrush", "UiTextCheckedBrush",
+            "UiTextCheckedSoftBrush", "UiTextStackBrush", "UiTextIgnoredRowBrush",
+            "UiTextIgnoredTotalBrush", "UiTextIgnoredStackBrush"
         };
 
         private string _saveErrorDetail;
@@ -380,37 +387,37 @@ namespace MaterialScreen
                 case EmptyKind.NoFolder:
                     _emptyIconBadge.SetResourceReference(Border.BackgroundProperty, "UiAccentSoftBrush");
                     _emptyGlyph.Text = GlyphEmptyFolder;
-                    _emptyGlyph.Foreground = Palette.Accent;
+                    SetThemedForeground(_emptyGlyph, TextBlock.ForegroundProperty, Palette.Accent);
                     _emptyButton.Content = "选择文件夹";
                     break;
                 case EmptyKind.NoTxt:
                     _emptyIconBadge.SetResourceReference(Border.BackgroundProperty, "UiAccentSoftBrush");
                     _emptyGlyph.Text = GlyphDocument;
-                    _emptyGlyph.Foreground = Palette.Accent;
+                    SetThemedForeground(_emptyGlyph, TextBlock.ForegroundProperty, Palette.Accent);
                     _emptyButton.Content = "更换文件夹";
                     break;
                 case EmptyKind.ScanError:
                     _emptyIconBadge.SetResourceReference(Border.BackgroundProperty, "UiErrorSoftBrush");
                     _emptyGlyph.Text = GlyphError;
-                    _emptyGlyph.Foreground = Palette.Error;
+                    SetThemedForeground(_emptyGlyph, TextBlock.ForegroundProperty, Palette.Error);
                     _emptyButton.Content = "重新选择文件夹";
                     break;
                 case EmptyKind.ParseError:
                     _emptyIconBadge.SetResourceReference(Border.BackgroundProperty, "UiErrorSoftBrush");
                     _emptyGlyph.Text = GlyphError;
-                    _emptyGlyph.Foreground = Palette.Error;
+                    SetThemedForeground(_emptyGlyph, TextBlock.ForegroundProperty, Palette.Error);
                     _emptyButton.Content = "重新读取";
                     break;
                 case EmptyKind.MainEmpty:
                     _emptyIconBadge.SetResourceReference(Border.BackgroundProperty, "UiIgnoredSoftBrush");
                     _emptyGlyph.Text = GlyphEmptyFolder;
-                    _emptyGlyph.Foreground = Palette.IgnoredText;
+                    SetThemedForeground(_emptyGlyph, TextBlock.ForegroundProperty, Palette.IgnoredText);
                     _emptyButton.Content = "查看忽略列表";
                     break;
                 case EmptyKind.IgnoreEmpty:
                     _emptyIconBadge.SetResourceReference(Border.BackgroundProperty, "UiIgnoredSoftBrush");
                     _emptyGlyph.Text = GlyphDocument;
-                    _emptyGlyph.Foreground = Palette.IgnoredText;
+                    SetThemedForeground(_emptyGlyph, TextBlock.ForegroundProperty, Palette.IgnoredText);
                     _emptyButton.Content = "返回材料清单";
                     break;
             }
@@ -422,18 +429,18 @@ namespace MaterialScreen
             if (string.IsNullOrWhiteSpace(_folder))
             {
                 _folderNameText.Text = "选择文件夹";
-                _folderNameText.Foreground = Palette.Accent;
-                _folderGlyphText.Foreground = Palette.Accent;
-                _folderChevronText.Foreground = Palette.Accent;
+                SetThemedForeground(_folderNameText, TextBlock.ForegroundProperty, Palette.Accent);
+                SetThemedForeground(_folderGlyphText, TextBlock.ForegroundProperty, Palette.Accent);
+                SetThemedForeground(_folderChevronText, TextBlock.ForegroundProperty, Palette.Accent);
                 _folderButton.ToolTip = "选择 Litematica 材料列表所在的文件夹";
                 AutomationProperties.SetName(_folderButton, "选择材料列表所在文件夹");
             }
             else
             {
                 _folderNameText.Text = GetFolderDisplayName(_folder);
-                _folderNameText.Foreground = Palette.Ink;
-                _folderGlyphText.Foreground = Palette.Accent;
-                _folderChevronText.Foreground = Palette.Muted;
+                SetThemedForeground(_folderNameText, TextBlock.ForegroundProperty, Palette.Ink);
+                SetThemedForeground(_folderGlyphText, TextBlock.ForegroundProperty, Palette.Accent);
+                SetThemedForeground(_folderChevronText, TextBlock.ForegroundProperty, Palette.Muted);
                 _folderButton.ToolTip = "更换文件夹 · 当前：" + _folder;
                 AutomationProperties.SetName(_folderButton, "更换材料文件夹");
             }
@@ -451,8 +458,8 @@ namespace MaterialScreen
                 _fileNameText.Text = _parsed != null && !string.IsNullOrWhiteSpace(_parsed.Title)
                     ? _parsed.Title
                     : _currentFile.Name;
-                _fileNameText.Foreground = Palette.Ink;
-                _fileGlyphText.Foreground = Palette.Accent;
+                SetThemedForeground(_fileNameText, TextBlock.ForegroundProperty, Palette.Ink);
+                SetThemedForeground(_fileGlyphText, TextBlock.ForegroundProperty, Palette.Accent);
                 _fileGlyphText.Visibility = Visibility.Visible;
                 _chevronText.Visibility = Visibility.Visible;
                 _fileButton.ToolTip = _currentFile.Name;
@@ -462,8 +469,8 @@ namespace MaterialScreen
                 _fileNameText.Text = _files.Count == 0
                     ? (string.IsNullOrWhiteSpace(_folder) ? "请先选择文件夹" : "这个文件夹里没有材料清单")
                     : "请选择材料清单";
-                _fileNameText.Foreground = Palette.Faint;
-                _fileGlyphText.Foreground = Palette.Faint;
+                SetThemedForeground(_fileNameText, TextBlock.ForegroundProperty, Palette.Faint);
+                SetThemedForeground(_fileGlyphText, TextBlock.ForegroundProperty, Palette.Faint);
                 _fileGlyphText.Visibility = Visibility.Collapsed;
                 _chevronText.Visibility = Visibility.Collapsed;
                 _fileButton.ToolTip = "暂无可选的材料清单";
@@ -490,15 +497,19 @@ namespace MaterialScreen
             _mainTabButton.Tag = mainActive ? "active" : null;
             _ignoreTabButton.Tag = ignoreActive ? "active" : null;
 
-            _mainTabTitle.Foreground = mainActive ? Palette.Ink : Palette.Muted;
-            _ignoreTabTitle.Foreground = ignoreActive ? Palette.Ink : Palette.Muted;
+            _mainTabTitle.SetResourceReference(TextBlock.ForegroundProperty,
+                mainActive ? "UiTextInkBrush" : "UiTextMutedBrush");
+            _ignoreTabTitle.SetResourceReference(TextBlock.ForegroundProperty,
+                ignoreActive ? "UiTextInkBrush" : "UiTextMutedBrush");
 
             _mainTabBadge.SetResourceReference(Border.BackgroundProperty,
                 mainActive ? "UiAccentSoftBrush" : "UiNavBadgeBrush");
-            _mainTabBadgeText.Foreground = mainActive ? Palette.Accent : Palette.Muted;
+            _mainTabBadgeText.SetResourceReference(TextBlock.ForegroundProperty,
+                mainActive ? "UiTextAccentBrush" : "UiTextMutedBrush");
             _ignoreTabBadge.SetResourceReference(Border.BackgroundProperty,
                 ignoreActive ? "UiAccentSoftBrush" : "UiNavBadgeBrush");
-            _ignoreTabBadgeText.Foreground = ignoreActive ? Palette.Accent : Palette.IgnoredText;
+            _ignoreTabBadgeText.SetResourceReference(TextBlock.ForegroundProperty,
+                ignoreActive ? "UiTextAccentBrush" : "UiTextIgnoredBrush");
 
             AutomationProperties.SetName(_mainTabButton,
                 "材料清单菜单，" + activeCount.ToString(CultureInfo.InvariantCulture) + " 项");
@@ -510,25 +521,28 @@ namespace MaterialScreen
         private void UpdateIgnoreSummary(int ignoredCount)
         {
             _ignoreSummary.Inlines.Clear();
-            _ignoreSummary.Inlines.Add(new Run("忽略中 ")
+            Run prefix = new Run("忽略中 ")
             {
-                Foreground = Palette.Muted,
                 FontSize = 11.5,
                 FontFamily = UiFont
-            });
-            _ignoreSummary.Inlines.Add(new Run(ignoredCount.ToString(CultureInfo.InvariantCulture))
+            };
+            SetThemedForeground(prefix, TextElement.ForegroundProperty, Palette.Muted);
+            _ignoreSummary.Inlines.Add(prefix);
+            Run count = new Run(ignoredCount.ToString(CultureInfo.InvariantCulture))
             {
-                Foreground = Palette.Accent,
                 FontSize = 14,
                 FontFamily = NumberFont,
                 FontWeight = FontWeights.SemiBold
-            });
-            _ignoreSummary.Inlines.Add(new Run(" 项 · 不参与主列表进度")
+            };
+            SetThemedForeground(count, TextElement.ForegroundProperty, Palette.Accent);
+            _ignoreSummary.Inlines.Add(count);
+            Run suffix = new Run(" 项 · 不参与主列表进度")
             {
-                Foreground = Palette.Muted,
                 FontSize = 11.5,
                 FontFamily = UiFont
-            });
+            };
+            SetThemedForeground(suffix, TextElement.ForegroundProperty, Palette.Muted);
+            _ignoreSummary.Inlines.Add(suffix);
         }
 
         private void UpdateListView()
@@ -599,41 +613,45 @@ namespace MaterialScreen
             if (total == 0)
             {
                 bool allIgnored = _parsed != null && _ignoredRows.Count > 0;
-                _progressSummary.Inlines.Add(new Run(allIgnored ? "主队列为空" : "暂无材料")
+                Run emptyRun = new Run(allIgnored ? "主队列为空" : "暂无材料")
                 {
-                    Foreground = Palette.Muted,
                     FontSize = 11.5,
                     FontFamily = UiFont
-                });
+                };
+                SetThemedForeground(emptyRun, TextElement.ForegroundProperty, Palette.Muted);
+                _progressSummary.Inlines.Add(emptyRun);
                 _percentText.Text = "—";
-                _percentText.Foreground = Palette.Faint;
+                SetThemedForeground(_percentText, TextBlock.ForegroundProperty, Palette.Faint);
                 _progressBar.Maximum = 1;
                 _progressBar.Value = 0;
             }
             else
             {
-                _progressSummary.Inlines.Add(new Run("已完成 ")
+                Run lead = new Run("已完成 ")
                 {
-                    Foreground = Palette.Muted,
                     FontSize = 11.5,
                     FontFamily = UiFont
-                });
-                _progressSummary.Inlines.Add(new Run(checkedCount.ToString(CultureInfo.InvariantCulture))
+                };
+                SetThemedForeground(lead, TextElement.ForegroundProperty, Palette.Muted);
+                _progressSummary.Inlines.Add(lead);
+                Run count = new Run(checkedCount.ToString(CultureInfo.InvariantCulture))
                 {
-                    Foreground = Palette.Accent,
                     FontSize = 14,
                     FontFamily = NumberFont,
                     FontWeight = FontWeights.SemiBold
-                });
-                _progressSummary.Inlines.Add(new Run(" / " + total.ToString(CultureInfo.InvariantCulture) + " 项")
+                };
+                SetThemedForeground(count, TextElement.ForegroundProperty, Palette.Accent);
+                _progressSummary.Inlines.Add(count);
+                Run tail = new Run(" / " + total.ToString(CultureInfo.InvariantCulture) + " 项")
                 {
-                    Foreground = Palette.Muted,
                     FontSize = 11.5,
                     FontFamily = UiFont
-                });
+                };
+                SetThemedForeground(tail, TextElement.ForegroundProperty, Palette.Muted);
+                _progressSummary.Inlines.Add(tail);
                 int percent = (int)Math.Round(checkedCount * 100.0 / total, MidpointRounding.AwayFromZero);
                 _percentText.Text = percent.ToString(CultureInfo.InvariantCulture) + "%";
-                _percentText.Foreground = Palette.Accent;
+                SetThemedForeground(_percentText, TextBlock.ForegroundProperty, Palette.Accent);
                 _progressBar.Maximum = total;
                 _progressBar.Value = checkedCount;
             }
@@ -650,14 +668,14 @@ namespace MaterialScreen
             if (_saveFailed)
             {
                 _hintText.Text = "进度未能保存到本机，请检查文件夹权限。";
-                _hintText.Foreground = Palette.WarningText;
+                SetThemedForeground(_hintText, TextBlock.ForegroundProperty, Palette.WarningText);
                 _hintText.ToolTip = _saveErrorDetail;
                 _hintText.Visibility = Visibility.Visible;
             }
             else if (!string.IsNullOrEmpty(_shortcutError))
             {
                 _hintText.Text = "桌面快捷方式没创建成功，可以手动右键程序创建。";
-                _hintText.Foreground = Palette.WarningText;
+                SetThemedForeground(_hintText, TextBlock.ForegroundProperty, Palette.WarningText);
                 _hintText.ToolTip = _shortcutError;
                 _hintText.Visibility = Visibility.Visible;
             }
@@ -865,7 +883,8 @@ namespace MaterialScreen
             _textureButton.SetResourceReference(Control.BackgroundProperty,
                 _showTextures ? "UiActiveFillBrush" : "UiLinkFillBrush");
             _textureButton.Tag = _showTextures ? "active" : null;
-            _textureLabelText.Foreground = _showTextures ? Palette.Accent : Palette.InkSoft;
+            _textureLabelText.SetResourceReference(TextBlock.ForegroundProperty,
+                _showTextures ? "UiTextAccentBrush" : "UiTextInkSoftBrush");
             _textureButton.ToolTip = _showTextures
                 ? "隐藏物品贴图"
                 : "显示物品贴图（从本机 Minecraft 读取）";
@@ -900,7 +919,8 @@ namespace MaterialScreen
             _transparentButton.SetResourceReference(Control.BackgroundProperty,
                 _isTransparent ? "UiActiveFillBrush" : "UiLinkFillBrush");
             _transparentButton.Tag = _isTransparent ? "active" : null;
-            _transparentLabelText.Foreground = _isTransparent ? Palette.Accent : Palette.InkSoft;
+            _transparentLabelText.SetResourceReference(TextBlock.ForegroundProperty,
+                _isTransparent ? "UiTextAccentBrush" : "UiTextInkSoftBrush");
             _transparentButton.ToolTip = _isTransparent
                 ? "恢复不透明"
                 : "透明化（方便对照游戏画面）";
@@ -924,12 +944,12 @@ namespace MaterialScreen
                 CaptureThemeResource(key);
             }
 
-            foreach (string key in ThemeChromeKeys)
+            foreach (string key in ThemePreservedKeys)
             {
                 CaptureThemeResource(key);
             }
 
-            foreach (string key in ThemeChromeTransparentKeys)
+            foreach (string key in ThemePreservedTransparentKeys)
             {
                 if (!Resources.Contains(key) || Resources[key] == null)
                 {
@@ -960,24 +980,19 @@ namespace MaterialScreen
                 Resources[key] = _isTransparent ? Brushes.Transparent : _normalThemeResources[key];
             }
 
-            for (int i = 0; i < ThemeChromeKeys.Length; i++)
+            for (int i = 0; i < ThemePreservedKeys.Length; i++)
             {
-                Resources[ThemeChromeKeys[i]] = _isTransparent
-                    ? Resources[ThemeChromeTransparentKeys[i]]
-                    : _normalThemeResources[ThemeChromeKeys[i]];
+                Resources[ThemePreservedKeys[i]] = _isTransparent
+                    ? Resources[ThemePreservedTransparentKeys[i]]
+                    : _normalThemeResources[ThemePreservedKeys[i]];
             }
 
-            // These foregrounds sit on filled controls in the normal palette. Without
-            // their fills they switch to the opaque accent colour so they stay readable.
-            Resources["UiPrimaryForegroundBrush"] = _isTransparent
-                ? Palette.Accent
-                : _normalThemeResources["UiPrimaryForegroundBrush"];
-            Resources["UiCheckMarkBrush"] = _isTransparent
-                ? Palette.Accent
-                : _normalThemeResources["UiCheckMarkBrush"];
-            Resources["UiLogoBarBrush"] = _isTransparent
-                ? Palette.Accent
-                : _normalThemeResources["UiLogoBarBrush"];
+            foreach (string key in ThemeForegroundKeys)
+            {
+                Resources[key] = _isTransparent ? Brushes.White : _normalThemeResources[key];
+            }
+
+            // The little check disc in the brand mark stays green; its tick and bars are white.
             Resources["UiLogoCircleBrush"] = _isTransparent
                 ? Palette.Accent
                 : _normalThemeResources["UiLogoCircleBrush"];
@@ -1139,7 +1154,9 @@ namespace MaterialScreen
             }
 
             _pinButton.Tag = _state.Topmost ? "active" : null;
-            _pinIconPath.Fill = _state.Topmost ? Palette.Accent : Palette.InkSoft;
+            _pinIconPath.SetResourceReference(
+                System.Windows.Shapes.Shape.FillProperty,
+                _state.Topmost ? "UiTextAccentBrush" : "UiTextInkSoftBrush");
             _pinButton.ToolTip = _state.Topmost
                 ? "已固定在最前 · 点击取消固定"
                 : "固定在最前（窗口化或无边框全屏游戏时对照材料）";
@@ -1355,18 +1372,18 @@ namespace MaterialScreen
             if (_hotkeyCapturing)
             {
                 _hotkeyHintText.Text = "现在按下新的快捷键，按 Esc 退出";
-                _hotkeyHintText.Foreground = Palette.Accent;
+                SetThemedForeground(_hotkeyHintText, TextBlock.ForegroundProperty, Palette.Accent);
                 _hotkeyKeyText.Text = "请按键…";
-                _hotkeyKeyText.Foreground = Palette.Accent;
+                SetThemedForeground(_hotkeyKeyText, TextBlock.ForegroundProperty, Palette.Accent);
                 _hotkeyKeyBadge.SetResourceReference(Border.BackgroundProperty, "UiAccentSoftBrush");
                 _hotkeyKeyBadge.SetResourceReference(Border.BorderBrushProperty, "UiAccentBorderBrush");
             }
             else
             {
                 _hotkeyHintText.Text = "点击这里，然后按下新的快捷键";
-                _hotkeyHintText.Foreground = Palette.Muted;
+                SetThemedForeground(_hotkeyHintText, TextBlock.ForegroundProperty, Palette.Muted);
                 _hotkeyKeyText.Text = HotkeyConfig.Format(CurrentHotkeyModifiers, CurrentHotkeyVirtualKey);
-                _hotkeyKeyText.Foreground = Palette.Ink;
+                SetThemedForeground(_hotkeyKeyText, TextBlock.ForegroundProperty, Palette.Ink);
                 _hotkeyKeyBadge.SetResourceReference(Border.BackgroundProperty, "UiNavTrackBrush");
                 _hotkeyKeyBadge.SetResourceReference(Border.BorderBrushProperty, "UiBorderBrush");
             }
@@ -1380,7 +1397,7 @@ namespace MaterialScreen
             }
 
             _hotkeyStatusText.Text = message;
-            _hotkeyStatusText.Foreground = color;
+            SetThemedForeground(_hotkeyStatusText, TextBlock.ForegroundProperty, color);
         }
 
         private void OnEmptyActionClick(object sender, RoutedEventArgs e)
@@ -1480,6 +1497,9 @@ namespace MaterialScreen
                 Width = contentWidth + 32,
                 Background = Brushes.Transparent
             };
+            // The dropdown is hosted in a separate popup tree, so give it the same
+            // replaceable theme dictionary as the main window.
+            root.Resources = Resources;
 
             Border shadow = new Border
             {

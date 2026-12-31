@@ -47,7 +47,6 @@ namespace MaterialScreen
             public static readonly SolidColorBrush Faint = Make("#999B91");
             public static readonly SolidColorBrush Accent = Make("#2F6B54");
             public static readonly SolidColorBrush IgnoredText = Make("#766B5B");
-            public static readonly SolidColorBrush Cream = Make("#FFF8EA");
             public static readonly SolidColorBrush Error = Make("#A2543D");
             public static readonly SolidColorBrush WarningText = Make("#9A4F38");
 
@@ -253,10 +252,10 @@ namespace MaterialScreen
             {
                 Text = text,
                 FontSize = size,
-                Foreground = color,
                 FontWeight = weight,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            SetThemedForeground(block, TextBlock.ForegroundProperty, color);
             if (family != null)
             {
                 block.FontFamily = family;
@@ -267,15 +266,52 @@ namespace MaterialScreen
 
         private static TextBlock MakeGlyph(string code, double size, Brush color)
         {
-            return new TextBlock
+            TextBlock block = new TextBlock
             {
                 Text = code,
                 FontFamily = IconFont,
                 FontSize = size,
-                Foreground = color,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            SetThemedForeground(block, TextBlock.ForegroundProperty, color);
+            return block;
+        }
+
+        private static string ThemeTextResourceKey(Brush color)
+        {
+            if (ReferenceEquals(color, Palette.Ink)) return "UiTextInkBrush";
+            if (ReferenceEquals(color, Palette.InkSoft)) return "UiTextInkSoftBrush";
+            if (ReferenceEquals(color, Palette.Muted)) return "UiTextMutedBrush";
+            if (ReferenceEquals(color, Palette.Faint)) return "UiTextFaintBrush";
+            if (ReferenceEquals(color, Palette.Accent)) return "UiTextAccentBrush";
+            if (ReferenceEquals(color, Palette.IgnoredText)) return "UiTextIgnoredBrush";
+            if (ReferenceEquals(color, Palette.Error)) return "UiTextErrorBrush";
+            if (ReferenceEquals(color, Palette.WarningText)) return "UiTextWarningBrush";
+            return null;
+        }
+
+        private static void SetThemedForeground(DependencyObject target, DependencyProperty property, Brush color)
+        {
+            string key = ThemeTextResourceKey(color);
+            if (key == null)
+            {
+                target.SetValue(property, color);
+                return;
+            }
+
+            FrameworkElement element = target as FrameworkElement;
+            if (element != null)
+            {
+                element.SetResourceReference(property, key);
+                return;
+            }
+
+            FrameworkContentElement content = target as FrameworkContentElement;
+            if (content != null)
+            {
+                content.SetResourceReference(property, key);
+            }
         }
 
         private void BuildInterface()
@@ -375,12 +411,12 @@ namespace MaterialScreen
             System.Windows.Shapes.Path tick = new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse("M 2.2,6.2 L 5,9 L 10.2,3.4"),
-                Stroke = Palette.Cream,
                 StrokeThickness = 1.8,
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round,
                 StrokeLineJoin = PenLineJoin.Round
             };
+            tick.SetResourceReference(Shape.StrokeProperty, "UiLogoBarBrush");
             Canvas.SetLeft(tick, 20.9);
             Canvas.SetTop(tick, 21.9);
             art.Children.Add(tick);
@@ -413,7 +449,6 @@ namespace MaterialScreen
                 Width = 16,
                 Height = 16,
                 Stretch = Stretch.Uniform,
-                Fill = Palette.InkSoft,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };

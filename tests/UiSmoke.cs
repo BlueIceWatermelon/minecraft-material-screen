@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -73,6 +74,13 @@ internal static class UiSmoke
     {
         SolidColorBrush solid = brush as SolidColorBrush;
         return solid == null ? (byte)0 : solid.Color.A;
+    }
+
+    private static bool IsWhiteOpaque(Brush brush)
+    {
+        SolidColorBrush solid = brush as SolidColorBrush;
+        return solid != null && solid.Color.A == 255 &&
+               solid.Color.R == 255 && solid.Color.G == 255 && solid.Color.B == 255;
     }
 
     private static T FindAncestor<T>(DependencyObject source) where T : DependencyObject
@@ -551,10 +559,9 @@ internal static class UiSmoke
                   object.Equals(transparentButton.Tag, "active") &&
                   BrushAlpha(transparentButton.Background) > 0 &&
                   BrushAlpha(transparentButton.BorderBrush) > 0 &&
-                  BrushAlpha(transparentLabel.Foreground) == 255 &&
-                  ((SolidColorBrush)transparentLabel.Foreground).Color == Color.FromRgb(0x2F, 0x6B, 0x54) &&
+                  IsWhiteOpaque(transparentLabel.Foreground) &&
                   transparentButton.ToolTip.ToString().IndexOf("恢复不透明", StringComparison.Ordinal) >= 0,
-                "ui: 透明化 turns the button green, gives it a lifted tile and never fades the window");
+                "ui: 透明化 keeps its button legible with a dark lifted tile and white label without fading the window");
             Check(BrushAlpha(frameOuter.BorderBrush) == 255 &&
                   ((SolidColorBrush)frameOuter.BorderBrush).Color == Color.FromRgb(0x2F, 0x6B, 0x54) &&
                   BrushAlpha(frameInner.BorderBrush) == 255 &&
@@ -582,13 +589,26 @@ internal static class UiSmoke
                   BrushAlpha(Field<Border>(window, "_navBar").Background) == 0 &&
                   BrushAlpha(Field<ProgressBar>(window, "_progressBar").Background) == 0 &&
                   BrushAlpha(Field<Border>(window, "_emptyIconBadge").Background) == 0 &&
-                  BrushAlpha(firstCard.Background) == 0 && BrushAlpha(firstCard.BorderBrush) == 0 &&
+                  BrushAlpha(firstCard.Background) == 0 &&
                   BrushAlpha(firstStackBadge.Background) == 0,
-                "ui: 透明化 clears the canvas, navigation, progress track, row, badge and decorative borders");
+                "ui: 透明化 clears the canvas, navigation, progress track, row and badge fills");
+            SolidColorBrush rowOutline = firstCard.BorderBrush as SolidColorBrush;
+            Check(rowOutline != null && rowOutline.Color.A > 0 &&
+                  rowOutline.Color.R == 255 && rowOutline.Color.G == 255 && rowOutline.Color.B == 255 &&
+                  BrushAlpha((Brush)window.FindResource("UiCardCheckedBorderBrush")) > 0 &&
+                  BrushAlpha((Brush)window.FindResource("UiIgnoredBorderBrush")) > 0,
+                "ui: every material row template keeps a visible white rounded outline in 透明化 mode");
             Check(BrushAlpha(firstNameText.Foreground) == 255 &&
                   BrushAlpha(firstStackText.Foreground) == 255 &&
                   PixelAlphaAt(windowRoot, 10, 400) == 0,
                 "ui: 透明化 keeps text opaque while the rendered background becomes fully transparent");
+            List<TextBlock> allTextBlocks = FindDescendants<TextBlock>(windowRoot)
+                .Where(x => !string.IsNullOrEmpty(x.Text) && x != progress &&
+                            x != Field<TextBlock>(window, "_ignoreSummary")).ToList();
+            List<Run> summaryRuns = progress.Inlines.OfType<Run>().ToList();
+            Check(allTextBlocks.Count > 30 && allTextBlocks.All(x => IsWhiteOpaque(x.Foreground)) &&
+                  summaryRuns.Count > 0 && summaryRuns.All(x => IsWhiteOpaque(x.Foreground)),
+                "ui: all generated labels, numbers, icons and button captions turn white in 透明化 mode");
 
             ClickButton(window, settingsButton);
             Grid transparentSettings = Field<Grid>(window, "_settingsOverlay");
@@ -597,7 +617,9 @@ internal static class UiSmoke
                   BrushAlpha(Field<Border>(window, "_hotkeyKeyBadge").Background) == 0 &&
                   BrushAlpha(Field<Button>(window, "_restoreHotkeyButton").Background) == 0 &&
                   BrushAlpha(Field<Button>(window, "_settingsBackButton").Background) > 0 &&
-                  BrushAlpha(Field<Button>(window, "_settingsBackButton").BorderBrush) > 0,
+                  BrushAlpha(Field<Button>(window, "_settingsBackButton").BorderBrush) > 0 &&
+                  FindDescendants<TextBlock>(transparentSettings)
+                      .Where(x => !string.IsNullOrEmpty(x.Text)).All(x => IsWhiteOpaque(x.Foreground)),
                 "ui: the settings page also loses its canvas, shortcut badge and button fills in 透明化 mode");
             ClickButton(window, Field<Button>(window, "_settingsBackButton"));
 
@@ -610,8 +632,10 @@ internal static class UiSmoke
                   confirmBorders.Count >= 2 &&
                   BrushAlpha(confirmBorders[0].Background) == 0 &&
                   BrushAlpha(confirmBorders[1].Background) == 0 &&
-                  BrushAlpha(confirmBorders[1].BorderBrush) == 0,
-                "ui: reset confirmation drops its dim scrim and modal card paints while keeping its text");
+                  BrushAlpha(confirmBorders[1].BorderBrush) == 0 &&
+                  FindDescendants<TextBlock>(transparentConfirm)
+                      .Where(x => !string.IsNullOrEmpty(x.Text)).All(x => IsWhiteOpaque(x.Foreground)),
+                "ui: reset confirmation drops its dim scrim and modal card paints while its text turns white");
             ClickButton(window, Field<Button>(window, "_confirmCancelButton"));
 
             Popup transparentPopup = (Popup)Invoke(window, "CreateFilePopup");
@@ -631,8 +655,8 @@ internal static class UiSmoke
                   BrushAlpha(popupBorders[1].BorderBrush) == 0 &&
                   popupOptions.Count > 0 &&
                   popupOptions.All(x => BrushAlpha(x.Background) == 0) &&
-                  popupTexts.Count > 0 && popupTexts.All(x => BrushAlpha(x.Foreground) == 255),
-                "ui: the file dropdown has transparent surfaces and options with fully opaque text");
+                  popupTexts.Count > 0 && popupTexts.All(x => IsWhiteOpaque(x.Foreground)),
+                "ui: the file dropdown has transparent surfaces and options with white opaque text");
 
             RenderOnDemoBackground(window, Path.Combine(outputDirectory, "ui-transparent.png"), clientWidth, clientHeight);
             MainWindow reopenedWindow = new MainWindow();
@@ -665,6 +689,7 @@ internal static class UiSmoke
             Check(!Field<bool>(window, "_isTransparent") && window.Opacity == 1.0 &&
                   transparentButton.Tag == null &&
                   BrushAlpha(transparentButton.Background) == 0 &&
+                  ((SolidColorBrush)transparentLabel.Foreground).Color == Color.FromRgb(0x3A, 0x4A, 0x41) &&
                   BrushAlpha(frameInner.BorderBrush) == 0 &&
                   BrushAlpha(frameOuter.BorderBrush) == 255 &&
                   BrushAlpha(Field<Button>(window, "_pinButton").Background) == 255 &&
