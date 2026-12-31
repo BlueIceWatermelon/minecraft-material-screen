@@ -40,6 +40,10 @@ namespace MaterialScreen
         private const int ListShortcutCheck = 2;
         private const int ListShortcutIgnore = 3;
         private const int ListShortcutCount = 4;
+        private const double DefaultWindowWidth = 510;
+        private const double DefaultWindowHeight = 813;
+        private const double MinimumWindowWidth = 480;
+        private const double MinimumWindowHeight = 660;
 
         private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI");
         private static readonly FontFamily NumberFont = new FontFamily("Bahnschrift");
@@ -217,10 +221,10 @@ namespace MaterialScreen
         private void InitializeWindow()
         {
             Title = "材料小屏";
-            Width = 510;
-            Height = 813;
-            MinWidth = 480;
-            MinHeight = 660;
+            Width = DefaultWindowWidth;
+            Height = DefaultWindowHeight;
+            MinWidth = MinimumWindowWidth;
+            MinHeight = MinimumWindowHeight;
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             ResizeMode = ResizeMode.CanResize;
@@ -234,6 +238,7 @@ namespace MaterialScreen
                 UseAeroCaptionButtons = false
             });
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            RestoreWindowPlacement();
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
             FontFamily = UiFont;
@@ -262,6 +267,14 @@ namespace MaterialScreen
             PreviewKeyDown += OnWindowPreviewKeyDown;
             PreviewMouseDown += OnWindowPreviewMouseDown;
             Deactivated += OnWindowDeactivated;
+            LocationChanged += delegate(object sender, EventArgs e)
+            {
+                CaptureWindowPlacement();
+            };
+            SizeChanged += delegate(object sender, SizeChangedEventArgs e)
+            {
+                CaptureWindowPlacement();
+            };
         }
 
         private Style StyleOf(string key)

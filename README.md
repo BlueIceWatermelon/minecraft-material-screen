@@ -21,7 +21,7 @@
 
 - 读取所选文件夹当前层级的 Litematica TXT / CSV 材料清单，显示物品名称、需求总数和组数（64 个/组）。
 - 勾选后计入进度并移到队尾；忽略的项移入忽略列表，可随时取消忽略或打勾放回；重置队列可清空全部勾选和忽略。
-- 点“更新”会重新读取并排序材料清单。进度、勾选和忽略状态自动保存在 `%LOCALAPPDATA%\MaterialScreen\state.json`，不会改动原清单。
+- 点“更新”会重新读取并排序材料清单。进度、勾选、忽略状态以及窗口位置和大小自动保存在 `%LOCALAPPDATA%\MaterialScreen\state.json`，不会改动原清单；下次打开会回到上次的屏幕位置。
 - 支持窗口置顶、透明化对照，以及可自定义的全局快捷键和列表操作快捷键。
 - 物品贴图默认不显示，需要时点“显示贴图”从本机 Minecraft 读取；未找到时用问号占位。
 
@@ -61,7 +61,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run-tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\run-ui-smoke.ps1
 ```
 
-当前测试结果：核心逻辑 **118 项通过**，界面与交互 **183 项通过**。测试覆盖材料清单解析（TXT / CSV）、组数显示、队列与忽略/恢复、状态保存、桌面快捷方式、贴图加载与回退、透明化、快捷键、置顶以及界面交互等。
+当前测试结果：核心逻辑 **128 项通过**，界面与交互 **183 项通过**。测试覆盖材料清单解析（TXT / CSV）、组数显示、队列与忽略/恢复、状态保存与窗口位置记忆、桌面快捷方式、贴图加载与回退、透明化、快捷键、置顶以及界面交互等。
 
 应用图标由 `tools/make_icon.py` 生成，只有重新生成图标时才需要 Python 和 Pillow；`assets/app.ico` 已随项目提供。
 

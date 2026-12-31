@@ -186,6 +186,11 @@ namespace MaterialScreen
         [System.Web.Script.Serialization.ScriptIgnore]
         public bool Topmost { get; set; }
         public bool ShortcutCreated { get; set; }
+        // Null until a placement has been captured; older state documents simply leave these unset.
+        public double? WindowLeft { get; set; }
+        public double? WindowTop { get; set; }
+        public double? WindowWidth { get; set; }
+        public double? WindowHeight { get; set; }
         public int PinHotkeyModifiers { get; set; }
         public int PinHotkeyKey { get; set; }
         public int ListUpModifiers { get; set; }

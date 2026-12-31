@@ -75,6 +75,7 @@ internal static class Tests
             TestRestoreAndMerge();
             TestIgnoreWorkflow();
             TestPersistence();
+            TestWindowPlacement();
             TestScanner();
             TestDesktopShortcut();
             TestMinecraftTextures();
@@ -360,6 +361,10 @@ internal static class Tests
             state.LastFile = state.LastFolder + @"\material_list_test.txt";
             state.Topmost = true;
             state.ShortcutCreated = true;
+            state.WindowLeft = 120.5;
+            state.WindowTop = 64;
+            state.WindowWidth = 620;
+            state.WindowHeight = 840;
             state.PinHotkeyModifiers = (int)HotkeyConfig.ControlModifier;
             state.PinHotkeyKey = 0x4D;
             state.ListUpModifiers = (int)HotkeyConfig.ShiftModifier;
@@ -383,6 +388,11 @@ internal static class Tests
             Eq(state.LastFile, loaded.LastFile, "state: last file round-trips");
             Check(!loaded.Topmost, "state: always-on-top is runtime-only and never persisted");
             Check(loaded.ShortcutCreated, "state: first-run shortcut flag round-trips");
+            Check(loaded.WindowLeft.HasValue && loaded.WindowLeft.Value == 120.5 &&
+                  loaded.WindowTop.HasValue && loaded.WindowTop.Value == 64 &&
+                  loaded.WindowWidth.HasValue && loaded.WindowWidth.Value == 620 &&
+                  loaded.WindowHeight.HasValue && loaded.WindowHeight.Value == 840,
+                "state: saved window position and size round-trip");
             Eq(0x4D, loaded.PinHotkeyKey, "state: custom pin hotkey round-trips");
             Eq((int)HotkeyConfig.ControlModifier, loaded.PinHotkeyModifiers,
                 "state: custom pin hotkey modifiers round-trip");
@@ -409,6 +419,9 @@ internal static class Tests
             Eq("B,A", string.Join(",", legacyProgress.Queue.ToArray()), "state: legacy queue preserved");
             Eq(2, legacy.Version, "state: legacy state upgraded in memory");
             Check(!legacy.ShortcutCreated, "state: legacy state still needs its first shortcut");
+            Check(!legacy.WindowLeft.HasValue && !legacy.WindowTop.HasValue &&
+                  !legacy.WindowWidth.HasValue && !legacy.WindowHeight.HasValue,
+                "state: legacy state has no saved window placement");
             Eq(HotkeyConfig.DefaultVirtualKey, legacy.PinHotkeyKey,
                 "state: legacy state defaults to the backtick pin hotkey");
             Eq(0, legacy.PinHotkeyModifiers, "state: legacy pin hotkey has no modifiers");
@@ -431,6 +444,51 @@ internal static class Tests
                 Directory.Delete(scratch, true);
             }
         }
+    }
+
+    private static void TestWindowPlacement()
+    {
+        double left;
+        double top;
+        double width;
+        double height;
+        Check(WindowPlacementPolicy.TryRestore(
+            120, 80, 620, 840, 510, 813, 480, 660, 0, 0, 1920, 1080,
+            out left, out top, out width, out height) &&
+            left == 120 && top == 80 && width == 620 && height == 840,
+            "placement: an on-screen saved position and size are restored");
+        Check(WindowPlacementPolicy.TryRestore(
+            1960, 100, 510, 813, 510, 813, 480, 660, 0, 0, 3840, 1080,
+            out left, out top, out width, out height) &&
+            left == 1960,
+            "placement: a position on a second monitor is kept");
+        Check(WindowPlacementPolicy.TryRestore(
+            -50, -900, 510, 813, 510, 813, 480, 660, -1920, -1080, 3840, 2160,
+            out left, out top, out width, out height) &&
+            left == -50 && top == -900,
+            "placement: a position on a monitor left of or above the primary is kept");
+        Check(!WindowPlacementPolicy.TryRestore(
+            null, null, null, null, 510, 813, 480, 660, 0, 0, 1920, 1080,
+            out left, out top, out width, out height),
+            "placement: a fresh or legacy state keeps the default centered window");
+        Check(!WindowPlacementPolicy.TryRestore(
+            3000, 100, 510, 813, 510, 813, 480, 660, 0, 0, 1920, 1080,
+            out left, out top, out width, out height),
+            "placement: a position on a disconnected monitor falls back to the default");
+        Check(!WindowPlacementPolicy.TryRestore(
+            100, -700, 510, 813, 510, 813, 480, 660, 0, 0, 1920, 1080,
+            out left, out top, out width, out height),
+            "placement: a position whose title bar is off-screen falls back to the default");
+        Check(WindowPlacementPolicy.TryRestore(
+            100, 100, 100, 5000, 510, 813, 480, 660, 0, 0, 1920, 1080,
+            out left, out top, out width, out height) &&
+            width == 480 && height == 1080,
+            "placement: restored size respects the minimum and current virtual screen size");
+        Check(WindowPlacementPolicy.TryRestore(
+            100, 100, double.NaN, 0, 510, 813, 480, 660, 0, 0, 1920, 1080,
+            out left, out top, out width, out height) &&
+            width == 510 && height == 813,
+            "placement: a saved position without a usable size uses the default size");
     }
 
     private static void TestScanner()

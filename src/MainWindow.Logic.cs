@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
@@ -129,6 +130,68 @@ namespace MaterialScreen
             }
 
             base.OnClosed(e);
+        }
+
+        protected override void OnClosing(CancelEventArgs e)
+        {
+            CaptureWindowPlacement();
+            SaveStateSafe();
+            base.OnClosing(e);
+        }
+
+        private void RestoreWindowPlacement()
+        {
+            double left;
+            double top;
+            double width;
+            double height;
+            if (!WindowPlacementPolicy.TryRestore(
+                _state.WindowLeft,
+                _state.WindowTop,
+                _state.WindowWidth,
+                _state.WindowHeight,
+                DefaultWindowWidth,
+                DefaultWindowHeight,
+                MinimumWindowWidth,
+                MinimumWindowHeight,
+                SystemParameters.VirtualScreenLeft,
+                SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenWidth,
+                SystemParameters.VirtualScreenHeight,
+                out left,
+                out top,
+                out width,
+                out height))
+            {
+                return;
+            }
+
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = left;
+            Top = top;
+            Width = width;
+            Height = height;
+        }
+
+        private void CaptureWindowPlacement()
+        {
+            Rect bounds = WindowState == WindowState.Normal
+                ? new Rect(Left, Top, ActualWidth, ActualHeight)
+                : RestoreBounds;
+            if (bounds.IsEmpty ||
+                double.IsNaN(bounds.Left) || double.IsInfinity(bounds.Left) ||
+                double.IsNaN(bounds.Top) || double.IsInfinity(bounds.Top) ||
+                double.IsNaN(bounds.Width) || double.IsInfinity(bounds.Width) ||
+                double.IsNaN(bounds.Height) || double.IsInfinity(bounds.Height) ||
+                bounds.Width <= 0 || bounds.Height <= 0)
+            {
+                return;
+            }
+
+            _state.WindowLeft = bounds.Left;
+            _state.WindowTop = bounds.Top;
+            _state.WindowWidth = bounds.Width;
+            _state.WindowHeight = bounds.Height;
         }
 
         private IntPtr HotkeyWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
