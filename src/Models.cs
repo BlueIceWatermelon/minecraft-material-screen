@@ -127,12 +127,12 @@ namespace MaterialScreen
 
         public string RestoreCheckToolTip
         {
-            get { return "打勾并放回主列表队尾（已完成）"; }
+            get { return "打勾并放回主列表（已完成）"; }
         }
 
         public string RestoreCheckAutomationName
         {
-            get { return "打勾并放回主列表队尾 " + _name; }
+            get { return "打勾并放回主列表 " + _name; }
         }
 
         private void OnPropertyChanged(string propertyName)

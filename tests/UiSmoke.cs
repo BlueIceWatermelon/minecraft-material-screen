@@ -110,6 +110,37 @@ internal static class UiSmoke
         return string.Join(",", rows.Select(x => x.Name + (x.IsChecked ? "*" : "")).ToArray());
     }
 
+    private static bool IsMainSorted(IEnumerable<MaterialRow> rows)
+    {
+        bool seenChecked = false;
+        long? lastUnchecked = null;
+        long? lastChecked = null;
+        foreach (MaterialRow row in rows)
+        {
+            if (row.IsChecked)
+            {
+                seenChecked = true;
+                if (lastChecked.HasValue && lastChecked.Value < row.Total)
+                {
+                    return false;
+                }
+
+                lastChecked = row.Total;
+            }
+            else
+            {
+                if (seenChecked || (lastUnchecked.HasValue && lastUnchecked.Value < row.Total))
+                {
+                    return false;
+                }
+
+                lastUnchecked = row.Total;
+            }
+        }
+
+        return true;
+    }
+
     private static T FindDescendant<T>(DependencyObject parent) where T : DependencyObject
     {
         if (parent == null)
@@ -838,6 +869,9 @@ internal static class UiSmoke
             Check(progress.Text == "已完成 1 / 25 项", "ui: ignore rows no longer count toward main-list progress");
             Check(reset.IsEnabled, "ui: reset is enabled after queue and ignore changes");
 
+            Button mainTickProbe = FindRowButton(rowsList, rows[0], "toggle");
+            Point mainTickAt = mainTickProbe.TranslatePoint(new Point(0, 0), windowRoot);
+
             ClickButton(window, ignoreTab);
             Check(Field<bool>(window, "_showIgnored"), "ui: ignore-list menu opens the ignore view");
             Check(ignoredScroll.Visibility == Visibility.Visible && rowsScroll.Visibility == Visibility.Collapsed,
@@ -863,15 +897,21 @@ internal static class UiSmoke
                 "ui: stack header right-aligns with ignored row badges");
             MaterialRow ignoredFirst = ignoredRows[0];
             Button ignoredTick = FindRowButton(ignoredList, ignoredFirst, "restore-checked");
-            FindRowButton(ignoredList, ignoredFirst, "restore-unchecked");
-            Check(AutomationProperties.GetName(ignoredTick).StartsWith("打勾并放回主列表队尾", StringComparison.Ordinal),
-                "ui: ignored row exposes a circle control to restore as checked");
+            Button ignoredCancel = FindRowButton(ignoredList, ignoredFirst, "restore-unchecked");
+            Point ignoredCancelAt = ignoredCancel.TranslatePoint(new Point(0, 0), windowRoot);
+            Point ignoredTickAt = ignoredTick.TranslatePoint(new Point(0, 0), windowRoot);
+            Check(ignoredCancelAt.X < ignoredTickAt.X &&
+                  ignoredCancelAt.X < mainTickAt.X &&
+                  Math.Abs(ignoredTickAt.X - mainTickAt.X) < 0.6 &&
+                  AutomationProperties.GetName(ignoredTick).StartsWith("打勾并放回主列表 ", StringComparison.Ordinal),
+                "ui: ignore row puts cancel-ignore to the left of the circle, matching the main-list ignore position");
 
             string ignoredFirstName = ignoredFirst.Name;
             ClickIgnoredRowButton(window, ignoredFirst, "restore-checked");
             Check(ignoredRows.Count == 3 && rows.Count == 26, "ui: ticking in ignore list moves the row back to main list");
-            Check(rows[rows.Count - 1].Name == ignoredFirstName && rows[rows.Count - 1].IsChecked,
-                "ui: ignore-list tick appends a checked, shadowed row at the main tail");
+            Check(rows.Any(x => x.Name == ignoredFirstName && x.IsChecked) &&
+                  IsMainSorted(rows) && rows[0].Name == "平滑石头台阶",
+                "ui: ignore-list tick restores the row into a freshly sorted main list with the largest material on top");
             Check(Field<bool>(window, "_showIgnored"), "ui: ignore view stays open after ticking a row");
             Check(progress.Text == "已完成 2 / 26 项", "ui: restored checked row counts toward main progress");
             Check(mainBadge.Text == "26" && ignoreBadge.Text == "3", "ui: menu badges update after checked restore");
@@ -880,8 +920,9 @@ internal static class UiSmoke
             string ignoredSecondName = ignoredSecond.Name;
             ClickIgnoredRowButton(window, ignoredSecond, "restore-unchecked");
             Check(ignoredRows.Count == 2 && rows.Count == 27, "ui: cancel-ignore moves the row back to main list");
-            Check(rows[rows.Count - 1].Name == ignoredSecondName && !rows[rows.Count - 1].IsChecked,
-                "ui: cancel-ignore appends a normal unchecked row at the main tail");
+            Check(rows.Any(x => x.Name == ignoredSecondName && !x.IsChecked) &&
+                  IsMainSorted(rows) && rows[0].Name == "平滑石头台阶" && rows[rows.Count - 1].IsChecked,
+                "ui: cancel-ignore re-sorts the main list and keeps unchecked materials ahead of checked ones");
             Check(CheckedCount(window) == 2, "ui: cancel-ignore does not add a completed mark");
             Check(mainBadge.Text == "27" && ignoreBadge.Text == "2", "ui: menu badges update after cancel-ignore");
 
@@ -894,8 +935,10 @@ internal static class UiSmoke
                 "ui: main view restores progress panel");
             FlushDispatcher();
             rowsScroll.UpdateLayout();
-            Check(rowsScroll.ScrollableHeight > 0 && rowsScroll.VerticalOffset > 0,
-                "ui: returning to main view scrolls restored rows at the tail into sight");
+            FlushDispatcher();
+            Check(rowsScroll.ScrollableHeight > 0 && rowsScroll.VerticalOffset == 0 &&
+                  rows[0].Name == "平滑石头台阶" && IsMainSorted(rows),
+                "ui: returning to main view shows the re-sorted list from the highest requirement at the top");
             Render(window, Path.Combine(outputDirectory, "ui-restored.png"), clientWidth, clientHeight);
 
             ClickButton(window, ignoreTab);
@@ -906,8 +949,9 @@ internal static class UiSmoke
             Check(Field<bool>(window, "_showIgnored"), "ui: refreshing the same TXT keeps the ignore view open");
             Check(ignoredRows.Count == 2 && rows.Count == 27 && CheckedCount(window) == 2,
                 "ui: refresh restores main queue, checked marks and ignored rows");
-            Check(rows[rows.Count - 1].Name == ignoredSecondName && !rows[rows.Count - 1].IsChecked,
-                "ui: refreshed queue preserves cancel-ignore result at tail");
+            Check(rows.Any(x => x.Name == ignoredSecondName && !x.IsChecked) &&
+                  IsMainSorted(rows) && rows[0].Name == "平滑石头台阶",
+                "ui: refreshed queue preserves the sorted restore result");
             ClickButton(window, mainTab);
             Check(!Field<bool>(window, "_showIgnored") && rows.Count == 27 && ignoredRows.Count == 2,
                 "ui: refreshed state remains usable in main view");

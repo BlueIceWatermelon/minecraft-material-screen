@@ -745,8 +745,8 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="76"/>
                     <ColumnDefinition Width="96"/>
-                    <ColumnDefinition Width="36"/>
                     <ColumnDefinition Width="68"/>
+                    <ColumnDefinition Width="36"/>
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Grid.Column="0"
@@ -784,24 +784,24 @@
                                TextAlignment="Right"/>
                 </Border>
 
-                <Button x:Name="RestoreCheckButton"
+                <Button x:Name="CancelIgnoreButton"
                         Grid.Column="3"
+                        Tag="restore-unchecked"
+                        Style="{StaticResource CancelIgnoreButtonStyle}"
+                        Content="取消忽略"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        ToolTip="取消忽略，以普通状态放回主列表并重新排序"
+                        AutomationProperties.Name="{Binding CancelIgnoreAutomationName}"/>
+
+                <Button x:Name="RestoreCheckButton"
+                        Grid.Column="4"
                         Tag="restore-checked"
                         Style="{StaticResource CircleButtonStyle}"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Center"
                         ToolTip="{Binding RestoreCheckToolTip}"
                         AutomationProperties.Name="{Binding RestoreCheckAutomationName}"/>
-
-                <Button x:Name="CancelIgnoreButton"
-                        Grid.Column="4"
-                        Tag="restore-unchecked"
-                        Style="{StaticResource CancelIgnoreButtonStyle}"
-                        Content="取消忽略"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Center"
-                        ToolTip="取消忽略，以普通状态放回主列表队尾"
-                        AutomationProperties.Name="{Binding CancelIgnoreAutomationName}"/>
             </Grid>
         </Border>
     </DataTemplate>
@@ -927,8 +927,8 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="76"/>
                     <ColumnDefinition Width="96"/>
-                    <ColumnDefinition Width="36"/>
                     <ColumnDefinition Width="68"/>
+                    <ColumnDefinition Width="36"/>
                 </Grid.ColumnDefinitions>
 
                 <Image Grid.Column="0"
@@ -978,24 +978,24 @@
                                TextAlignment="Right"/>
                 </Border>
 
-                <Button x:Name="RestoreCheckButton"
+                <Button x:Name="CancelIgnoreButton"
                         Grid.Column="4"
+                        Tag="restore-unchecked"
+                        Style="{StaticResource CancelIgnoreButtonStyle}"
+                        Content="取消忽略"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        ToolTip="取消忽略，以普通状态放回主列表并重新排序"
+                        AutomationProperties.Name="{Binding CancelIgnoreAutomationName}"/>
+
+                <Button x:Name="RestoreCheckButton"
+                        Grid.Column="5"
                         Tag="restore-checked"
                         Style="{StaticResource CircleButtonStyle}"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Center"
                         ToolTip="{Binding RestoreCheckToolTip}"
                         AutomationProperties.Name="{Binding RestoreCheckAutomationName}"/>
-
-                <Button x:Name="CancelIgnoreButton"
-                        Grid.Column="5"
-                        Tag="restore-unchecked"
-                        Style="{StaticResource CancelIgnoreButtonStyle}"
-                        Content="取消忽略"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Center"
-                        ToolTip="取消忽略，以普通状态放回主列表队尾"
-                        AutomationProperties.Name="{Binding CancelIgnoreAutomationName}"/>
             </Grid>
         </Border>
     </DataTemplate>

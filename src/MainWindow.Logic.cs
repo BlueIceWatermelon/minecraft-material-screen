@@ -240,7 +240,7 @@ namespace MaterialScreen
                     _showIgnored = false;
                 }
 
-                _scrollMainToTail = false;
+                _scrollMainToTop = false;
                 ScrollRowsToTop();
             }
             catch (Exception ex)
@@ -366,7 +366,7 @@ namespace MaterialScreen
         private void ShowEmpty(EmptyKind kind, string title, string description)
         {
             _showIgnored = false;
-            _scrollMainToTail = false;
+            _scrollMainToTop = false;
             _ignoredRows.Clear();
             _ignoredScroll.Visibility = Visibility.Collapsed;
             _progressPanel.Visibility = Visibility.Visible;
@@ -573,7 +573,7 @@ namespace MaterialScreen
                     _emptyState.Visibility = Visibility.Visible;
                     _columnHeader.Visibility = Visibility.Collapsed;
                     ConfigureEmpty(EmptyKind.MainEmpty, "主列表里暂时没有材料",
-                        "全部材料都在忽略列表里。切换到忽略列表，打勾或取消忽略，把它们放回主队列末尾。");
+                        "全部材料都在忽略列表里。切换到忽略列表，打勾或取消忽略，把它们放回主队列并重新排序。");
                 }
             }
             else
@@ -1004,14 +1004,6 @@ namespace MaterialScreen
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate
             {
                 _rowsScroll.ScrollToTop();
-            }));
-        }
-
-        private void ScrollRowsToBottom()
-        {
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate
-            {
-                _rowsScroll.ScrollToEnd();
             }));
         }
 
@@ -1449,10 +1441,10 @@ namespace MaterialScreen
             UpdateListView();
             UpdateHint();
 
-            if (!_showIgnored && _scrollMainToTail)
+            if (!_showIgnored && _scrollMainToTop)
             {
-                _scrollMainToTail = false;
-                ScrollRowsToBottom();
+                _scrollMainToTop = false;
+                ScrollRowsToTop();
             }
         }
 
@@ -1771,7 +1763,8 @@ namespace MaterialScreen
             bool asChecked = action == "restore-checked";
             if (MaterialQueue.RestoreIgnoredRow(_ignoredRows, _rows, row, asChecked))
             {
-                _scrollMainToTail = true;
+                MaterialQueue.SortByTotalDescending(_rows, null);
+                _scrollMainToTop = true;
                 PersistProgress();
                 UpdateChrome();
             }
@@ -1866,7 +1859,7 @@ namespace MaterialScreen
             ReplaceRows(fresh);
             _ignoredRows.Clear();
             _showIgnored = false;
-            _scrollMainToTail = false;
+            _scrollMainToTop = false;
             _state.Files.Remove(StateStore.PathKey(_currentFile.FullPath));
             SaveStateSafe();
             UpdateChrome();

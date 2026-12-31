@@ -70,7 +70,7 @@ namespace MaterialScreen
         private EmptyKind _emptyKind;
         private bool _saveFailed;
         private bool _showIgnored;
-        private bool _scrollMainToTail;
+        private bool _scrollMainToTop;
 
         private Button _pinButton;
         private System.Windows.Shapes.Path _pinIconPath;
@@ -820,8 +820,8 @@ namespace MaterialScreen
             _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
             if (ignoredView)
             {
-                _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
                 _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(68) });
+                _columnHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
             }
             else
             {
