@@ -15,6 +15,7 @@
     <SolidColorBrush x:Key="UiLinkFillBrush" Color="Transparent"/>
     <SolidColorBrush x:Key="UiWindowFrameOuterBrush" Color="#DDD5C6"/>
     <SolidColorBrush x:Key="UiWindowFrameInnerBrush" Color="Transparent"/>
+    <SolidColorBrush x:Key="UiHitTestUnderlayBrush" Color="Transparent"/>
     <sys:Double x:Key="UiChromeDisabledOpacity">0.34</sys:Double>
     <SolidColorBrush x:Key="UiCardBrush" Color="#FFFDF9"/>
     <SolidColorBrush x:Key="UiNavTrackBrush" Color="#E9E3D8"/>
@@ -105,6 +106,7 @@
     <!-- 透明化专用：文字全部变白，保留外框、每行轮廓和窗口操作按钮的深色底。 -->
     <SolidColorBrush x:Key="UiWindowFrameOuterTransparentBrush" Color="#2F6B54"/>
     <SolidColorBrush x:Key="UiWindowFrameInnerTransparentBrush" Color="#FFF8EA"/>
+    <SolidColorBrush x:Key="UiHitTestUnderlayTransparentBrush" Color="#01000000"/>
     <SolidColorBrush x:Key="UiIconButtonFillTransparentBrush" Color="#E620352C"/>
     <SolidColorBrush x:Key="UiIconButtonBorderTransparentBrush" Color="#E6FFF8EA"/>
     <SolidColorBrush x:Key="UiIconHoverTransparentBrush" Color="#F22D4E41"/>

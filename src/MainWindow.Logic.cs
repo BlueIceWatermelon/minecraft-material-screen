@@ -45,7 +45,7 @@ namespace MaterialScreen
 
         private static readonly string[] ThemePreservedKeys = new string[]
         {
-            "UiWindowFrameOuterBrush", "UiWindowFrameInnerBrush",
+            "UiWindowFrameOuterBrush", "UiWindowFrameInnerBrush", "UiHitTestUnderlayBrush",
             "UiIconButtonFillBrush", "UiIconButtonBorderBrush",
             "UiIconHoverBrush", "UiIconPressedBrush", "UiIconHoverBorderBrush",
             "UiPinActiveBrush", "UiPinActiveBorderBrush",
@@ -57,6 +57,7 @@ namespace MaterialScreen
         private static readonly string[] ThemePreservedTransparentKeys = new string[]
         {
             "UiWindowFrameOuterTransparentBrush", "UiWindowFrameInnerTransparentBrush",
+            "UiHitTestUnderlayTransparentBrush",
             "UiIconButtonFillTransparentBrush", "UiIconButtonBorderTransparentBrush",
             "UiIconHoverTransparentBrush", "UiIconPressedTransparentBrush",
             "UiIconHoverBorderTransparentBrush", "UiPinActiveTransparentBrush",

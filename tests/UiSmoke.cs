@@ -392,6 +392,7 @@ internal static class UiSmoke
             const double clientWidth = 494;
             const double clientHeight = 774;
             Grid shell = Field<Grid>(window, "_shell");
+            Grid hitTestUnderlay = Field<Grid>(window, "_hitTestUnderlay");
             Border frameOuter = Field<Border>(window, "_windowFrameOuter");
             Border frameInner = Field<Border>(window, "_windowFrameInner");
             Button minimizeButton = Field<Button>(window, "_minimizeButton");
@@ -406,6 +407,10 @@ internal static class UiSmoke
                 "ui: the layered frame is borderless and provides custom minimize and close buttons");
             Check(BrushAlpha(shell.Background) == 255,
                 "ui: normal mode paints an opaque warm canvas inside the transparent window frame");
+            Check(hitTestUnderlay != null && hitTestUnderlay.IsHitTestVisible &&
+                  Panel.GetZIndex(hitTestUnderlay) < 0 &&
+                  BrushAlpha(hitTestUnderlay.Background) == 0,
+                "ui: normal mode keeps a non-painted hit-test underlay behind the content");
             Grid confirmOverlayField = Field<Grid>(window, "_confirmOverlay");
             Check(frameOuter != null && frameInner != null &&
                   !frameOuter.IsHitTestVisible && !frameInner.IsHitTestVisible &&
@@ -568,7 +573,7 @@ internal static class UiSmoke
                   ((SolidColorBrush)frameInner.BorderBrush).Color == Color.FromRgb(0xFF, 0xF8, 0xEA) &&
                   PixelAlphaAt(windowRoot, 1, 400) == 255 &&
                   PixelAlphaAt(windowRoot, 2, 400) > 0 &&
-                  PixelAlphaAt(windowRoot, 10, 400) == 0,
+                  PixelAlphaAt(windowRoot, 10, 400) == 1,
                 "ui: 透明化 keeps a visible two-tone outer frame while the interior stays transparent");
             Button pinForTheme = Field<Button>(window, "_pinButton");
             Button updateForTheme = Field<Button>(window, "_refreshButton");
@@ -600,8 +605,10 @@ internal static class UiSmoke
                 "ui: every material row template keeps a visible white rounded outline in 透明化 mode");
             Check(BrushAlpha(firstNameText.Foreground) == 255 &&
                   BrushAlpha(firstStackText.Foreground) == 255 &&
-                  PixelAlphaAt(windowRoot, 10, 400) == 0,
-                "ui: 透明化 keeps text opaque while the rendered background becomes fully transparent");
+                  hitTestUnderlay.IsHitTestVisible &&
+                  BrushAlpha(hitTestUnderlay.Background) == 1 &&
+                  PixelAlphaAt(windowRoot, 10, 400) == 1,
+                "ui: 透明化 adds only a 1/255 hit-test veil while the rendered background stays visually transparent");
             List<TextBlock> allTextBlocks = FindDescendants<TextBlock>(windowRoot)
                 .Where(x => !string.IsNullOrEmpty(x.Text) && x != progress &&
                             x != Field<TextBlock>(window, "_ignoreSummary")).ToList();
@@ -693,6 +700,7 @@ internal static class UiSmoke
                   BrushAlpha(frameInner.BorderBrush) == 0 &&
                   BrushAlpha(frameOuter.BorderBrush) == 255 &&
                   BrushAlpha(Field<Button>(window, "_pinButton").Background) == 255 &&
+                  BrushAlpha(hitTestUnderlay.Background) == 0 &&
                   BrushAlpha(shell.Background) == 255 &&
                   BrushAlpha(Field<Border>(window, "_navBar").Background) == 255 &&
                   BrushAlpha(FindDescendants<Border>(firstContainer).First().Background) == 255,

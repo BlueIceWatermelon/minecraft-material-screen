@@ -78,6 +78,7 @@ namespace MaterialScreen
         private Button _minimizeButton;
         private Button _closeButton;
         private Grid _shell;
+        private Grid _hitTestUnderlay;
         private Border _windowFrameOuter;
         private Border _windowFrameInner;
         private Border _navBar;
@@ -319,6 +320,14 @@ namespace MaterialScreen
             _shell = new Grid();
             _shell.SetResourceReference(Panel.BackgroundProperty, "UiCanvasBrush");
             Grid main = new Grid { Margin = new Thickness(24, 18, 24, 12) };
+
+            // Windows sends clicks through fully transparent pixels of a layered window.
+            // This underlay is visually transparent but has alpha 1/255 in 透明化 mode, so
+            // the whole window stays clickable, including the middle of outline-only controls.
+            _hitTestUnderlay = new Grid();
+            _hitTestUnderlay.SetResourceReference(Panel.BackgroundProperty, "UiHitTestUnderlayBrush");
+            Panel.SetZIndex(_hitTestUnderlay, -10);
+            _shell.Children.Add(_hitTestUnderlay);
 
             for (int i = 0; i < 7; i++)
             {
