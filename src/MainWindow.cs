@@ -132,6 +132,8 @@ namespace MaterialScreen
         private Button _settingsButton;
         private Button _textureButton;
         private TextBlock _textureLabelText;
+        private Button _transparentButton;
+        private TextBlock _transparentLabelText;
         private Grid _settingsOverlay;
         private Button _settingsBackButton;
         private Button _hotkeyCaptureButton;
@@ -172,6 +174,7 @@ namespace MaterialScreen
                 MessageBox.Show(this, message, "贴图加载出错", MessageBoxButton.OK, MessageBoxImage.Warning);
             };
             UpdateTextureUi();
+            UpdateTransparentUi();
             ApplyPinState();
             LoadInitialState();
         }
@@ -857,6 +860,21 @@ namespace MaterialScreen
             _textureButton.Click += OnTextureToggleClick;
             AutomationProperties.SetName(_textureButton, "显示物品贴图");
 
+            _transparentLabelText = MakeText("透明化", 10.8, Palette.InkSoft, FontWeights.SemiBold, UiFont);
+            _transparentButton = new Button
+            {
+                Style = StyleOf("LinkButtonStyle"),
+                Height = 26,
+                MinWidth = 50,
+                Padding = new Thickness(8, 0, 8, 0),
+                Margin = new Thickness(4, 0, 0, 0),
+                Content = _transparentLabelText,
+                ToolTip = "透明化（方便对照游戏画面）",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _transparentButton.Click += OnTransparentToggleClick;
+            AutomationProperties.SetName(_transparentButton, "透明化窗口");
+
             StackPanel leftTools = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -865,6 +883,7 @@ namespace MaterialScreen
             };
             leftTools.Children.Add(_settingsButton);
             leftTools.Children.Add(_textureButton);
+            leftTools.Children.Add(_transparentButton);
             Grid.SetColumn(leftTools, 0);
             footer.Children.Add(leftTools);
 

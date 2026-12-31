@@ -354,10 +354,20 @@ internal static class UiSmoke
             Button settingsButton = Field<Button>(window, "_settingsButton");
             Button textureButton = Field<Button>(window, "_textureButton");
             TextBlock textureLabel = Field<TextBlock>(window, "_textureLabelText");
+            Button transparentButton = Field<Button>(window, "_transparentButton");
+            TextBlock transparentLabel = Field<TextBlock>(window, "_transparentLabelText");
             Point gearAt = settingsButton.TranslatePoint(new Point(0, 0), windowRoot);
             Point textureButtonAt = textureButton.TranslatePoint(new Point(0, 0), windowRoot);
+            Point transparentButtonAt = transparentButton.TranslatePoint(new Point(0, 0), windowRoot);
             Check(Math.Abs(textureButtonAt.Y - gearAt.Y) < 0.5 && textureButtonAt.X > gearAt.X,
                 "ui: texture button sits directly to the right of the settings gear");
+            Check(Math.Abs(transparentButtonAt.Y - textureButtonAt.Y) < 0.5 &&
+                  transparentButtonAt.X > textureButtonAt.X,
+                "ui: transparent button sits directly to the right of the texture button");
+            Check(window.Opacity == 1.0 && transparentButton.Tag == null &&
+                  ((SolidColorBrush)transparentButton.Background).Color.A == 0 &&
+                  transparentLabel.Text == "透明化",
+                "ui: window starts fully opaque with an inactive 透明化 button");
             Check(!Field<bool>(window, "_showTextures") && textureButton.Tag == null &&
                   ((SolidColorBrush)textureButton.Background).Color.A == 0 &&
                   textureLabel.Text == "显示贴图" &&
@@ -396,6 +406,13 @@ internal static class UiSmoke
                   ((SolidColorBrush)textureButton.Background).Color.A == 0 &&
                   FindDescendant<Image>(plainContainer) == null,
                 "ui: clicking the text button again hides textures and clears its green state");
+            ClickButton(window, transparentButton);
+            Check(Field<bool>(window, "_isTransparent") && Math.Abs(window.Opacity - 0.72) < 0.001 &&
+                  object.Equals(transparentButton.Tag, "active") &&
+                  ((SolidColorBrush)transparentButton.Background).Color.A > 0 &&
+                  transparentButton.ToolTip.ToString().IndexOf("恢复不透明", StringComparison.Ordinal) >= 0,
+                "ui: clicking 透明化 makes the whole window translucent and highlights the button");
+            Render(window, Path.Combine(outputDirectory, "ui-transparent.png"), clientWidth, clientHeight);
             MainWindow reopenedWindow = new MainWindow();
             FlushDispatcher();
             ObservableCollection<MaterialRow> reopenedRows =
@@ -404,6 +421,9 @@ internal static class UiSmoke
                   Field<Button>(reopenedWindow, "_textureButton").Tag == null &&
                   reopenedRows.All(row => string.IsNullOrEmpty(row.IconPath)),
                 "ui: texture visibility is not remembered; a reopened window starts with textures off");
+            Check(reopenedWindow.Opacity == 1.0 &&
+                  Field<Button>(reopenedWindow, "_transparentButton").Tag == null,
+                "ui: transparency is not remembered; a fresh window opens fully opaque");
             string textureWarning = null;
             SetField(reopenedWindow, "_textureErrorNotifier", (Action<string>)delegate(string message)
             {
@@ -417,6 +437,11 @@ internal static class UiSmoke
                   textureWarning.IndexOf("版本过低", StringComparison.Ordinal) >= 0 &&
                   textureWarning.IndexOf("占位图", StringComparison.Ordinal) >= 0,
                 "ui: texture loading errors show a warning that mentions an old game version and placeholders");
+            ClickButton(window, transparentButton);
+            Check(!Field<bool>(window, "_isTransparent") && window.Opacity == 1.0 &&
+                  transparentButton.Tag == null &&
+                  ((SolidColorBrush)transparentButton.Background).Color.A == 0,
+                "ui: clicking 透明化 again restores the fully opaque window");
             ClickButton(window, textureButton);
 
             Button pinButton = Field<Button>(window, "_pinButton");

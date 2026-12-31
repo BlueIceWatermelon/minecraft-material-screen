@@ -21,6 +21,7 @@ namespace MaterialScreen
     public sealed partial class MainWindow
     {
         private const int PinHotkeyId = 0x4D53;
+        private const double TransparentWindowOpacity = 0.72;
         private string _saveErrorDetail;
         private string _shortcutError;
         private IntPtr _hotkeyWindowHandle = IntPtr.Zero;
@@ -32,6 +33,7 @@ namespace MaterialScreen
         private string _textureProviderFolder;
         private bool _showTextures;
         private Action<string> _textureErrorNotifier;
+        private bool _isTransparent;
 
         protected override void OnSourceInitialized(EventArgs e)
         {
@@ -826,6 +828,29 @@ namespace MaterialScreen
             {
                 ConfigureColumnHeader(_showIgnored, _showTextures);
             }
+        }
+
+        private void OnTransparentToggleClick(object sender, RoutedEventArgs e)
+        {
+            _isTransparent = !_isTransparent;
+            Opacity = _isTransparent ? TransparentWindowOpacity : 1.0;
+            UpdateTransparentUi();
+        }
+
+        private void UpdateTransparentUi()
+        {
+            if (_transparentButton == null || _transparentLabelText == null)
+            {
+                return;
+            }
+
+            _transparentButton.Background = _isTransparent ? Palette.TextureActive : Brushes.Transparent;
+            _transparentButton.Tag = _isTransparent ? "active" : null;
+            _transparentLabelText.Foreground = _isTransparent ? Palette.Accent : Palette.InkSoft;
+            _transparentButton.ToolTip = _isTransparent
+                ? "恢复不透明"
+                : "透明化（方便对照游戏画面）";
+            AutomationProperties.SetName(_transparentButton, _isTransparent ? "恢复窗口不透明" : "透明化窗口");
         }
 
         private void ScrollRowsToTop()
