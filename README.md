@@ -1,6 +1,6 @@
 # 材料小屏 · v0.4.0
 
-把 Litematica 投影材料列表变成一张可以逐项勾选、忽略、自动排队的小屏。
+把 Litematica 投影材料列表变成一张可以逐项勾选、忽略、自动排队的小屏。本软件注重轻量化。
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f6b54.svg)](LICENSE)
 
@@ -15,6 +15,7 @@
   - MaLiLib（投影前置模组）下载地址：https://www.mcmod.cn/class/2298.html
 - 下载 `MaterialScreen-v0.4.0.exe` 后双击即可使用。Windows 10 / 11 单文件程序，无需安装，使用系统自带的 .NET Framework 4.8。
 - 第一次打开时点“选择文件夹”，选择存放 Litematica 材料清单的文件夹即可；之后会记住上次的选择。
+- 温馨提示：本软件需要在窗口模式下使用（按 F11 切换）。
 
 ## 主要功能
 
