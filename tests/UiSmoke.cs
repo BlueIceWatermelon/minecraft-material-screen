@@ -384,6 +384,8 @@ internal static class UiSmoke
             const double clientWidth = 494;
             const double clientHeight = 774;
             Grid shell = Field<Grid>(window, "_shell");
+            Border frameOuter = Field<Border>(window, "_windowFrameOuter");
+            Border frameInner = Field<Border>(window, "_windowFrameInner");
             Button minimizeButton = Field<Button>(window, "_minimizeButton");
             Button closeButton = Field<Button>(window, "_closeButton");
             WindowChrome chrome = WindowChrome.GetWindowChrome(window);
@@ -396,6 +398,13 @@ internal static class UiSmoke
                 "ui: the layered frame is borderless and provides custom minimize and close buttons");
             Check(BrushAlpha(shell.Background) == 255,
                 "ui: normal mode paints an opaque warm canvas inside the transparent window frame");
+            Grid confirmOverlayField = Field<Grid>(window, "_confirmOverlay");
+            Check(frameOuter != null && frameInner != null &&
+                  !frameOuter.IsHitTestVisible && !frameInner.IsHitTestVisible &&
+                  Panel.GetZIndex(frameOuter) > Panel.GetZIndex(confirmOverlayField) &&
+                  Panel.GetZIndex(frameInner) > Panel.GetZIndex(confirmOverlayField) &&
+                  BrushAlpha(frameOuter.BorderBrush) == 255 && BrushAlpha(frameInner.BorderBrush) == 0,
+                "ui: a non-interactive outer frame sits above the overlays and keeps a subtle normal-mode outline");
 
             // 1. A fresh install has no hard-coded folder and invites the user to choose one.
             ObservableCollection<MaterialRow> rows = Field<ObservableCollection<MaterialRow>>(window, "_rows");
@@ -530,7 +539,7 @@ internal static class UiSmoke
                   ((SolidColorBrush)textureButton.Background).Color.A == 0 &&
                   FindDescendant<Image>(plainContainer) == null,
                 "ui: clicking the text button again hides textures and clears its green state");
-            Check(BrushAlpha(shell.Background) == 255 && PixelAlphaAt(windowRoot, 2, 400) == 255,
+            Check(BrushAlpha(shell.Background) == 255 && PixelAlphaAt(windowRoot, 10, 400) == 255,
                 "ui: before 透明化 the rendered canvas is fully opaque");
             ClickButton(window, transparentButton);
             firstContainer = (DependencyObject)rowsList.ItemContainerGenerator.ContainerFromItem(rows[0]);
@@ -540,11 +549,35 @@ internal static class UiSmoke
             Border firstStackBadge = FindAncestor<Border>(firstStackText);
             Check(Field<bool>(window, "_isTransparent") && window.Opacity == 1.0 &&
                   object.Equals(transparentButton.Tag, "active") &&
-                  BrushAlpha(transparentButton.Background) == 0 &&
+                  BrushAlpha(transparentButton.Background) > 0 &&
+                  BrushAlpha(transparentButton.BorderBrush) > 0 &&
                   BrushAlpha(transparentLabel.Foreground) == 255 &&
                   ((SolidColorBrush)transparentLabel.Foreground).Color == Color.FromRgb(0x2F, 0x6B, 0x54) &&
                   transparentButton.ToolTip.ToString().IndexOf("恢复不透明", StringComparison.Ordinal) >= 0,
-                "ui: 透明化 marks the button green without filling its background or fading the window");
+                "ui: 透明化 turns the button green, gives it a lifted tile and never fades the window");
+            Check(BrushAlpha(frameOuter.BorderBrush) == 255 &&
+                  ((SolidColorBrush)frameOuter.BorderBrush).Color == Color.FromRgb(0x2F, 0x6B, 0x54) &&
+                  BrushAlpha(frameInner.BorderBrush) == 255 &&
+                  ((SolidColorBrush)frameInner.BorderBrush).Color == Color.FromRgb(0xFF, 0xF8, 0xEA) &&
+                  PixelAlphaAt(windowRoot, 1, 400) == 255 &&
+                  PixelAlphaAt(windowRoot, 2, 400) > 0 &&
+                  PixelAlphaAt(windowRoot, 10, 400) == 0,
+                "ui: 透明化 keeps a visible two-tone outer frame while the interior stays transparent");
+            Button pinForTheme = Field<Button>(window, "_pinButton");
+            Button updateForTheme = Field<Button>(window, "_refreshButton");
+            Button gearForTheme = Field<Button>(window, "_settingsButton");
+            Button resetForTheme = Field<Button>(window, "_resetButton");
+            Button[] liftedButtons = new Button[]
+            {
+                pinForTheme, updateForTheme, minimizeButton, closeButton, gearForTheme,
+                textureButton, transparentButton, resetForTheme
+            };
+            Check(liftedButtons.All(x => BrushAlpha(x.Background) > 0 && BrushAlpha(x.BorderBrush) > 0),
+                "ui: pin, update, window controls, gear, texture, transparency and reset keep lifted fills");
+            Border resetTile = FindDescendant<Border>(resetForTheme);
+            Check(!resetForTheme.IsEnabled && resetTile != null &&
+                  resetTile.Opacity > 0.55 && resetTile.Opacity < 0.9,
+                "ui: a disabled footer action keeps a more legible translucent tile in 透明化 mode");
             Check(BrushAlpha(shell.Background) == 0 &&
                   BrushAlpha(Field<Border>(window, "_navBar").Background) == 0 &&
                   BrushAlpha(Field<ProgressBar>(window, "_progressBar").Background) == 0 &&
@@ -554,7 +587,7 @@ internal static class UiSmoke
                 "ui: 透明化 clears the canvas, navigation, progress track, row, badge and decorative borders");
             Check(BrushAlpha(firstNameText.Foreground) == 255 &&
                   BrushAlpha(firstStackText.Foreground) == 255 &&
-                  PixelAlphaAt(windowRoot, 2, 400) == 0,
+                  PixelAlphaAt(windowRoot, 10, 400) == 0,
                 "ui: 透明化 keeps text opaque while the rendered background becomes fully transparent");
 
             ClickButton(window, settingsButton);
@@ -562,7 +595,9 @@ internal static class UiSmoke
             Check(transparentSettings.Visibility == Visibility.Visible &&
                   BrushAlpha(transparentSettings.Background) == 0 &&
                   BrushAlpha(Field<Border>(window, "_hotkeyKeyBadge").Background) == 0 &&
-                  BrushAlpha(Field<Button>(window, "_restoreHotkeyButton").Background) == 0,
+                  BrushAlpha(Field<Button>(window, "_restoreHotkeyButton").Background) == 0 &&
+                  BrushAlpha(Field<Button>(window, "_settingsBackButton").Background) > 0 &&
+                  BrushAlpha(Field<Button>(window, "_settingsBackButton").BorderBrush) > 0,
                 "ui: the settings page also loses its canvas, shortcut badge and button fills in 透明化 mode");
             ClickButton(window, Field<Button>(window, "_settingsBackButton"));
 
@@ -630,6 +665,9 @@ internal static class UiSmoke
             Check(!Field<bool>(window, "_isTransparent") && window.Opacity == 1.0 &&
                   transparentButton.Tag == null &&
                   BrushAlpha(transparentButton.Background) == 0 &&
+                  BrushAlpha(frameInner.BorderBrush) == 0 &&
+                  BrushAlpha(frameOuter.BorderBrush) == 255 &&
+                  BrushAlpha(Field<Button>(window, "_pinButton").Background) == 255 &&
                   BrushAlpha(shell.Background) == 255 &&
                   BrushAlpha(Field<Border>(window, "_navBar").Background) == 255 &&
                   BrushAlpha(FindDescendants<Border>(firstContainer).First().Background) == 255,

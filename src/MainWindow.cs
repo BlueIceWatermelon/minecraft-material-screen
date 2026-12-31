@@ -79,6 +79,8 @@ namespace MaterialScreen
         private Button _minimizeButton;
         private Button _closeButton;
         private Grid _shell;
+        private Border _windowFrameOuter;
+        private Border _windowFrameInner;
         private Border _navBar;
         private Button _mainTabButton;
         private Button _ignoreTabButton;
@@ -312,6 +314,27 @@ namespace MaterialScreen
             _confirmOverlay = BuildConfirmOverlay();
             Panel.SetZIndex(_confirmOverlay, 20);
             _shell.Children.Add(_confirmOverlay);
+
+            _windowFrameOuter = new Border
+            {
+                BorderThickness = new Thickness(2),
+                IsHitTestVisible = false,
+                SnapsToDevicePixels = true
+            };
+            _windowFrameOuter.SetResourceReference(Border.BorderBrushProperty, "UiWindowFrameOuterBrush");
+            Panel.SetZIndex(_windowFrameOuter, 30);
+            _shell.Children.Add(_windowFrameOuter);
+
+            _windowFrameInner = new Border
+            {
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(2),
+                IsHitTestVisible = false,
+                SnapsToDevicePixels = true
+            };
+            _windowFrameInner.SetResourceReference(Border.BorderBrushProperty, "UiWindowFrameInnerBrush");
+            Panel.SetZIndex(_windowFrameInner, 31);
+            _shell.Children.Add(_windowFrameInner);
             Content = _shell;
         }
 

@@ -25,11 +25,10 @@ namespace MaterialScreen
         private static readonly string[] ThemeBackgroundKeys = new string[]
         {
             "UiCanvasBrush", "UiSurfaceBrush", "UiCardBrush", "UiNavTrackBrush", "UiNavBadgeBrush",
-            "UiAccentSoftBrush", "UiSecondaryFillBrush", "UiActiveFillBrush", "UiPaleTrackBrush",
+            "UiAccentSoftBrush", "UiSecondaryFillBrush", "UiPaleTrackBrush",
             "UiIgnoredSurfaceBrush", "UiIgnoredSoftBrush", "UiErrorSoftBrush", "UiPrimaryFillBrush",
             "UiPrimaryHoverBrush", "UiPrimaryPressedBrush", "UiSecondaryHoverBrush",
-            "UiSecondaryPressedBrush", "UiIconHoverBrush", "UiIconPressedBrush", "UiPinActiveBrush",
-            "UiSelectorHoverBrush", "UiSelectorPressedBrush", "UiLinkHoverBrush", "UiLinkPressedBrush",
+            "UiSecondaryPressedBrush", "UiSelectorHoverBrush", "UiSelectorPressedBrush",
             "UiPopupHoverBrush", "UiPopupPressedBrush", "UiFocusFillBrush", "UiNavHoverBrush",
             "UiIgnoreHoverBrush", "UiIgnorePressedBrush", "UiIgnoreFocusBrush", "UiCancelHoverBrush",
             "UiCancelPressedBrush", "UiCircleHoverBrush", "UiCircleCheckedBrush",
@@ -40,9 +39,31 @@ namespace MaterialScreen
         private static readonly string[] ThemeBorderKeys = new string[]
         {
             "UiBorderBrush", "UiSubtleBorderBrush", "UiCardCheckedBorderBrush", "UiIgnoredBorderBrush",
-            "UiSecondaryBorderBrush", "UiSecondaryHoverBorderBrush", "UiIconHoverBorderBrush",
-            "UiPinActiveBorderBrush", "UiSelectorBorderBrush", "UiSelectorHoverBorderBrush",
+            "UiSecondaryBorderBrush", "UiSecondaryHoverBorderBrush",
+            "UiSelectorBorderBrush", "UiSelectorHoverBorderBrush",
             "UiNavActiveBorderBrush", "UiNavActiveHoverBorderBrush", "UiAccentBorderBrush"
+        };
+
+        private static readonly string[] ThemeChromeKeys = new string[]
+        {
+            "UiWindowFrameOuterBrush", "UiWindowFrameInnerBrush",
+            "UiIconButtonFillBrush", "UiIconButtonBorderBrush",
+            "UiIconHoverBrush", "UiIconPressedBrush", "UiIconHoverBorderBrush",
+            "UiPinActiveBrush", "UiPinActiveBorderBrush",
+            "UiLinkFillBrush", "UiLinkBorderBrush", "UiLinkHoverBrush", "UiLinkPressedBrush",
+            "UiActiveFillBrush", "UiChromeDisabledOpacity"
+        };
+
+        private static readonly string[] ThemeChromeTransparentKeys = new string[]
+        {
+            "UiWindowFrameOuterTransparentBrush", "UiWindowFrameInnerTransparentBrush",
+            "UiIconButtonFillTransparentBrush", "UiIconButtonBorderTransparentBrush",
+            "UiIconHoverTransparentBrush", "UiIconPressedTransparentBrush",
+            "UiIconHoverBorderTransparentBrush", "UiPinActiveTransparentBrush",
+            "UiPinActiveBorderTransparentBrush", "UiLinkFillTransparentBrush",
+            "UiLinkBorderTransparentBrush", "UiLinkHoverTransparentBrush",
+            "UiLinkPressedTransparentBrush", "UiActiveFillTransparentBrush",
+            "UiChromeDisabledOpacityTransparent"
         };
 
         private static readonly string[] ThemeForegroundKeys = new string[]
@@ -842,7 +863,7 @@ namespace MaterialScreen
             }
 
             _textureButton.SetResourceReference(Control.BackgroundProperty,
-                _showTextures ? "UiActiveFillBrush" : "UiTransparentBrush");
+                _showTextures ? "UiActiveFillBrush" : "UiLinkFillBrush");
             _textureButton.Tag = _showTextures ? "active" : null;
             _textureLabelText.Foreground = _showTextures ? Palette.Accent : Palette.InkSoft;
             _textureButton.ToolTip = _showTextures
@@ -877,7 +898,7 @@ namespace MaterialScreen
             }
 
             _transparentButton.SetResourceReference(Control.BackgroundProperty,
-                _isTransparent ? "UiActiveFillBrush" : "UiTransparentBrush");
+                _isTransparent ? "UiActiveFillBrush" : "UiLinkFillBrush");
             _transparentButton.Tag = _isTransparent ? "active" : null;
             _transparentLabelText.Foreground = _isTransparent ? Palette.Accent : Palette.InkSoft;
             _transparentButton.ToolTip = _isTransparent
@@ -902,6 +923,19 @@ namespace MaterialScreen
             {
                 CaptureThemeResource(key);
             }
+
+            foreach (string key in ThemeChromeKeys)
+            {
+                CaptureThemeResource(key);
+            }
+
+            foreach (string key in ThemeChromeTransparentKeys)
+            {
+                if (!Resources.Contains(key) || Resources[key] == null)
+                {
+                    throw new InvalidOperationException("界面缺少透明化资源：" + key);
+                }
+            }
         }
 
         private void CaptureThemeResource(string key)
@@ -924,6 +958,13 @@ namespace MaterialScreen
             foreach (string key in ThemeBorderKeys)
             {
                 Resources[key] = _isTransparent ? Brushes.Transparent : _normalThemeResources[key];
+            }
+
+            for (int i = 0; i < ThemeChromeKeys.Length; i++)
+            {
+                Resources[ThemeChromeKeys[i]] = _isTransparent
+                    ? Resources[ThemeChromeTransparentKeys[i]]
+                    : _normalThemeResources[ThemeChromeKeys[i]];
             }
 
             // These foregrounds sit on filled controls in the normal palette. Without
