@@ -89,6 +89,15 @@ internal static class UiSmoke
         return result is bool && (bool)result;
     }
 
+    private static void ClickRowBody(DependencyObject source)
+    {
+        MouseButtonEventArgs args = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left);
+        args.RoutedEvent = Mouse.PreviewMouseDownEvent;
+        args.Source = source;
+        ((UIElement)source).RaiseEvent(args);
+        FlushDispatcher();
+    }
+
     private static T FindAncestor<T>(DependencyObject source) where T : DependencyObject
     {
         DependencyObject current = source;
@@ -1013,6 +1022,24 @@ internal static class UiSmoke
                   Field<MaterialRow>(window, "_selectedRow") == null,
                 "ui: reset after keyboard actions restores the initial list and clears selection");
 
+            DependencyObject mouseSelectContainer =
+                (DependencyObject)rowsList.ItemContainerGenerator.ContainerFromItem(rows[1]);
+            Border mouseSelectCard = FindDescendants<Border>(mouseSelectContainer).First();
+            ClickRowBody(mouseSelectCard);
+            Check(object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[1]) &&
+                  rows[1].IsSelected && !rows[0].IsSelected,
+                "ui: clicking a material row with the mouse selects it");
+            DependencyObject mouseSelectNameContainer =
+                (DependencyObject)rowsList.ItemContainerGenerator.ContainerFromItem(rows[2]);
+            TextBlock mouseSelectName = FindDescendants<TextBlock>(mouseSelectNameContainer)
+                .First(x => x.Text == rows[2].Name);
+            ClickRowBody(mouseSelectName);
+            Check(object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[2]) &&
+                  rows[2].IsSelected && !rows[1].IsSelected,
+                "ui: clicking the name text moves the mouse selection to that row");
+            Invoke(window, "ClearSelectedRow");
+            FlushDispatcher();
+
             // 2. Drive real routed Click events through the rendered row buttons.
             MaterialRow first = rows[0];
             ClickRow(window, first);
@@ -1082,6 +1109,10 @@ internal static class UiSmoke
                 "ui: requirement total header right-aligns with ignored row values");
             Check(Math.Abs(RightEdge(headerStack, windowRoot) - RightEdge(ignoredStackText, windowRoot)) < 0.51,
                 "ui: stack header right-aligns with ignored row badges");
+            ClickRowBody(FindDescendants<Border>(firstIgnoredContainer).First());
+            Check(object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), ignoredRows[0]) &&
+                  ignoredRows[0].IsSelected,
+                "ui: clicking an ignored row with the mouse selects it");
             MaterialRow ignoredFirst = ignoredRows[0];
             Button ignoredTick = FindRowButton(ignoredList, ignoredFirst, "restore-checked");
             Button ignoredCancel = FindRowButton(ignoredList, ignoredFirst, "restore-unchecked");

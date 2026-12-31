@@ -873,6 +873,8 @@ namespace MaterialScreen
                 Focusable = false
             };
             _rowsList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnMainRowButtonClick));
+            _rowsList.AddHandler(Mouse.PreviewMouseDownEvent,
+                new MouseButtonEventHandler(OnMainListPreviewMouseLeftButtonDown));
             _rowsScroll.Content = _rowsList;
             _listHost.Children.Add(_rowsScroll);
 
@@ -892,6 +894,8 @@ namespace MaterialScreen
                 Focusable = false
             };
             _ignoredList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnIgnoredRowButtonClick));
+            _ignoredList.AddHandler(Mouse.PreviewMouseDownEvent,
+                new MouseButtonEventHandler(OnIgnoredListPreviewMouseLeftButtonDown));
             _ignoredScroll.Content = _ignoredList;
             _listHost.Children.Add(_ignoredScroll);
 

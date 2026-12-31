@@ -2245,6 +2245,53 @@ namespace MaterialScreen
 
         // ---- Queue interaction --------------------------------------------------------
 
+        private void OnMainListPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left)
+            {
+                return;
+            }
+
+            SelectRowFromMouseSource(e.OriginalSource as DependencyObject, _rows);
+        }
+
+        private void OnIgnoredListPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left)
+            {
+                return;
+            }
+
+            SelectRowFromMouseSource(e.OriginalSource as DependencyObject, _ignoredRows);
+        }
+
+        private void SelectRowFromMouseSource(DependencyObject source, ObservableCollection<MaterialRow> rows)
+        {
+            if (source == null || rows == null || FindAncestor<ButtonBase>(source) != null)
+            {
+                return;
+            }
+
+            DependencyObject current = source;
+            while (current != null)
+            {
+                FrameworkElement element = current as FrameworkElement;
+                if (element != null)
+                {
+                    MaterialRow row = element.DataContext as MaterialRow;
+                    if (row != null && rows.Contains(row))
+                    {
+                        SetSelectedRow(row, false);
+                        return;
+                    }
+                }
+
+                current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(current)
+                    : LogicalTreeHelper.GetParent(current);
+            }
+        }
+
         private void OnMainRowButtonClick(object sender, RoutedEventArgs e)
         {
             ButtonBase button = FindAncestor<ButtonBase>(e.OriginalSource as DependencyObject);
