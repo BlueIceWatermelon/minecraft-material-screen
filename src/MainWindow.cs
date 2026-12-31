@@ -479,25 +479,19 @@ namespace MaterialScreen
                 return;
             }
 
-            double layerWidth = _animationLayer == null ? 0 : _animationLayer.ActualWidth;
-            double layerHeight = _animationLayer == null ? 0 : _animationLayer.ActualHeight;
-            double currentCenterX = Canvas.GetLeft(ghost) + ghost.Width / 2.0;
-            double currentCenterY = Canvas.GetTop(ghost) + ghost.Height / 2.0;
-            double targetCenterX = layerWidth > 0
-                ? (toRight ? layerWidth - 6.0 : 6.0)
-                : currentCenterX + (toRight ? 220.0 : -220.0);
-            double targetCenterY = layerHeight > 0 ? 6.0 : currentCenterY - 220.0;
-            TimeSpan duration = TimeSpan.FromMilliseconds(220);
+            double offsetX = toRight ? 32.0 : -32.0;
+            const double offsetY = -24.0;
+            TimeSpan duration = TimeSpan.FromMilliseconds(450);
             DoubleAnimation fade = new DoubleAnimation(1.0, 0.0, duration)
             {
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
             };
             CubicEase slideEase = new CubicEase { EasingMode = EasingMode.EaseOut };
-            DoubleAnimation moveX = new DoubleAnimation(0.0, targetCenterX - currentCenterX, duration)
+            DoubleAnimation moveX = new DoubleAnimation(0.0, offsetX, duration)
             {
                 EasingFunction = slideEase
             };
-            DoubleAnimation moveY = new DoubleAnimation(0.0, targetCenterY - currentCenterY, duration)
+            DoubleAnimation moveY = new DoubleAnimation(0.0, offsetY, duration)
             {
                 EasingFunction = slideEase
             };
