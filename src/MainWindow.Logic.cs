@@ -1147,6 +1147,11 @@ namespace MaterialScreen
             }
 
             _pinButton.Tag = _state.Topmost ? "active" : null;
+            if (_pinIconRotation != null)
+            {
+                _pinIconRotation.Angle = _state.Topmost ? 90 : 0;
+            }
+
             _pinIconPath.SetResourceReference(
                 System.Windows.Shapes.Shape.FillProperty,
                 _state.Topmost ? "UiTextAccentBrush" : "UiTextInkSoftBrush");

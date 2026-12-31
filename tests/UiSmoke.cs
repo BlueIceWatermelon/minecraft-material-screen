@@ -746,6 +746,10 @@ internal static class UiSmoke
             Rect pinBounds = pinIcon.Data.Bounds;
             Check(pinBounds.Height > pinBounds.Width && Math.Abs(pinBounds.Bottom - 15.35) < 0.01,
                 "ui: pin icon stands upright, taller than wide, with the needle at the bottom");
+            RotateTransform pinRotation = pinIcon.RenderTransform as RotateTransform;
+            Check(pinRotation != null && Math.Abs(pinRotation.Angle) < 0.01 &&
+                  pinIcon.RenderTransformOrigin.X == 0.5 && pinIcon.RenderTransformOrigin.Y == 0.5,
+                "ui: unpinned pin icon is upright and rotates around its centre");
             Point pinAt = pinButton.TranslatePoint(new Point(0, 0), windowRoot);
             Point headerUpdateAt = headerUpdateButton.TranslatePoint(new Point(0, 0), windowRoot);
             Check(Math.Abs(pinAt.Y - headerUpdateAt.Y) < 0.5 && pinAt.X < headerUpdateAt.X &&
@@ -759,23 +763,29 @@ internal static class UiSmoke
                 "ui: minimize and close buttons follow the update button at the top-right");
             ClickButton(window, pinButton);
             Check(window.Topmost && object.Equals(pinButton.Tag, "active") &&
+                  Math.Abs(pinRotation.Angle - 90) < 0.01 &&
                   pinButton.ToolTip.ToString().IndexOf("取消固定", StringComparison.Ordinal) >= 0,
-                "ui: clicking pin enables always-on-top and highlights the button");
+                "ui: clicking pin enables always-on-top and lays the icon horizontally with the needle pointing left");
             Render(window, Path.Combine(outputDirectory, "ui-pinned.png"), clientWidth, clientHeight);
             ClickButton(window, pinButton);
-            Check(!window.Topmost && pinButton.Tag == null &&
+            Check(!window.Topmost && pinButton.Tag == null && Math.Abs(pinRotation.Angle) < 0.01 &&
                   pinButton.ToolTip.ToString().IndexOf("固定在最前", StringComparison.Ordinal) >= 0,
-                "ui: clicking pin again releases always-on-top");
+                "ui: clicking pin again releases always-on-top and turns the icon upright again");
             Invoke(window, "TogglePinFromHotkey");
-            bool hotkeyPinned = window.Topmost && object.Equals(pinButton.Tag, "active");
+            bool hotkeyPinned = window.Topmost && object.Equals(pinButton.Tag, "active") &&
+                                Math.Abs(pinRotation.Angle - 90) < 0.01;
             Invoke(window, "TogglePinFromHotkey");
-            Check(hotkeyPinned && !window.Topmost && pinButton.Tag == null,
-                "ui: first hotkey press shows and pins, second press unpins and dismisses");
+            Check(hotkeyPinned && !window.Topmost && pinButton.Tag == null &&
+                  Math.Abs(pinRotation.Angle) < 0.01,
+                "ui: first hotkey press shows and pins with the horizontal pin, second press unpins and dismisses");
             ClickButton(window, pinButton);
             MainWindow pinReloadWindow = new MainWindow();
             FlushDispatcher();
-            Check(!pinReloadWindow.Topmost && Field<Button>(pinReloadWindow, "_pinButton").Tag == null,
-                "ui: always-on-top is not remembered; a fresh window always opens unpinned");
+            System.Windows.Shapes.Path pinReloadIcon = Field<System.Windows.Shapes.Path>(pinReloadWindow, "_pinIconPath");
+            Check(!pinReloadWindow.Topmost && Field<Button>(pinReloadWindow, "_pinButton").Tag == null &&
+                  pinReloadIcon.RenderTransform is RotateTransform &&
+                  Math.Abs(((RotateTransform)pinReloadIcon.RenderTransform).Angle) < 0.01,
+                "ui: always-on-top is not remembered; a fresh window opens unpinned with an upright pin");
             ClickButton(window, pinButton);
 
             Grid settingsOverlay = Field<Grid>(window, "_settingsOverlay");
