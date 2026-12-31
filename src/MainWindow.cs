@@ -405,15 +405,15 @@ namespace MaterialScreen
             Content = _shell;
         }
 
-        private Rectangle PrepareCheckGhost(MaterialRow row)
+        private Rectangle PrepareRowGhost(MaterialRow row, ItemsControl list)
         {
-            if (!IsVisible || _animationLayer == null || _rowsList == null || row == null)
+            if (!IsVisible || _animationLayer == null || list == null || row == null)
             {
                 return null;
             }
 
             FrameworkElement container =
-                _rowsList.ItemContainerGenerator.ContainerFromItem(row) as FrameworkElement;
+                list.ItemContainerGenerator.ContainerFromItem(row) as FrameworkElement;
             if (container == null || container.ActualWidth <= 0 || container.ActualHeight <= 0)
             {
                 return null;
@@ -441,53 +441,73 @@ namespace MaterialScreen
             }
             catch
             {
-                // A snapshot is only a short visual flourish; the check itself must never fail.
+                // The flying row is only a short visual flourish; the action itself must never fail.
                 return null;
             }
         }
 
-        private void RunCheckGhostAnimation(Rectangle ghost)
+        private void DiscardRowGhost(Rectangle ghost)
         {
             if (ghost == null)
             {
                 return;
             }
 
-            VisualBrush brush = ghost.Fill as VisualBrush;
-            TranslateTransform slide = ghost.RenderTransform as TranslateTransform;
-            if (slide == null)
+            if (_animationLayer != null)
             {
-                if (_animationLayer != null)
-                {
-                    _animationLayer.Children.Remove(ghost);
-                }
+                _animationLayer.Children.Remove(ghost);
+            }
 
+            VisualBrush brush = ghost.Fill as VisualBrush;
+            if (brush != null)
+            {
+                brush.Visual = null;
+            }
+        }
+
+        private void RunRowGhostAnimation(Rectangle ghost, bool toRight)
+        {
+            if (ghost == null)
+            {
                 return;
             }
 
-            TimeSpan duration = TimeSpan.FromMilliseconds(180);
+            TranslateTransform slide = ghost.RenderTransform as TranslateTransform;
+            if (slide == null)
+            {
+                DiscardRowGhost(ghost);
+                return;
+            }
+
+            double layerWidth = _animationLayer == null ? 0 : _animationLayer.ActualWidth;
+            double layerHeight = _animationLayer == null ? 0 : _animationLayer.ActualHeight;
+            double currentCenterX = Canvas.GetLeft(ghost) + ghost.Width / 2.0;
+            double currentCenterY = Canvas.GetTop(ghost) + ghost.Height / 2.0;
+            double targetCenterX = layerWidth > 0
+                ? (toRight ? layerWidth - 6.0 : 6.0)
+                : currentCenterX + (toRight ? 220.0 : -220.0);
+            double targetCenterY = layerHeight > 0 ? 6.0 : currentCenterY - 220.0;
+            TimeSpan duration = TimeSpan.FromMilliseconds(220);
             DoubleAnimation fade = new DoubleAnimation(1.0, 0.0, duration)
             {
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
             };
-            DoubleAnimation moveLeft = new DoubleAnimation(0.0, -22.0, duration)
+            CubicEase slideEase = new CubicEase { EasingMode = EasingMode.EaseOut };
+            DoubleAnimation moveX = new DoubleAnimation(0.0, targetCenterX - currentCenterX, duration)
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = slideEase
+            };
+            DoubleAnimation moveY = new DoubleAnimation(0.0, targetCenterY - currentCenterY, duration)
+            {
+                EasingFunction = slideEase
             };
             fade.Completed += delegate
             {
-                if (_animationLayer != null)
-                {
-                    _animationLayer.Children.Remove(ghost);
-                }
-
-                if (brush != null)
-                {
-                    brush.Visual = null;
-                }
+                DiscardRowGhost(ghost);
             };
             ghost.BeginAnimation(UIElement.OpacityProperty, fade);
-            slide.BeginAnimation(TranslateTransform.XProperty, moveLeft);
+            slide.BeginAnimation(TranslateTransform.XProperty, moveX);
+            slide.BeginAnimation(TranslateTransform.YProperty, moveY);
         }
 
         private Grid BuildHeader()

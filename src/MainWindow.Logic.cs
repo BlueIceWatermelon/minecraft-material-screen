@@ -1262,33 +1262,45 @@ namespace MaterialScreen
 
         private void IgnoreMainRow(MaterialRow row)
         {
+            var ghost = _rows.Contains(row) ? PrepareRowGhost(row, _rowsList) : null;
             if (MaterialQueue.IgnoreRow(_rows, _ignoredRows, row))
             {
                 PersistProgress();
                 UpdateChrome();
+                RunRowGhostAnimation(ghost, false);
+            }
+            else
+            {
+                DiscardRowGhost(ghost);
             }
         }
 
         private void ToggleMainRow(MaterialRow row)
         {
-            var checkGhost = !row.IsChecked ? PrepareCheckGhost(row) : null;
+            var checkGhost = !row.IsChecked ? PrepareRowGhost(row, _rowsList) : null;
             MaterialQueue.ToggleAndMoveToEnd(_rows, row);
             PersistProgress();
             UpdateChrome();
             if (checkGhost != null)
             {
-                RunCheckGhostAnimation(checkGhost);
+                RunRowGhostAnimation(checkGhost, true);
             }
         }
 
         private void RestoreIgnoredMain(MaterialRow row, bool asChecked)
         {
+            var ghost = _ignoredRows.Contains(row) ? PrepareRowGhost(row, _ignoredList) : null;
             if (MaterialQueue.RestoreIgnoredRow(_ignoredRows, _rows, row, asChecked))
             {
                 MaterialQueue.SortByTotalDescending(_rows, null);
                 _scrollMainToTop = true;
                 PersistProgress();
                 UpdateChrome();
+                RunRowGhostAnimation(ghost, asChecked);
+            }
+            else
+            {
+                DiscardRowGhost(ghost);
             }
         }
 
