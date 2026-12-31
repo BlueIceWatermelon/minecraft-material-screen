@@ -34,6 +34,11 @@ namespace MaterialScreen
         private const string GlyphBack = "\uE72B";
         private const string GlyphMinimize = "\uE921";
         private const string GlyphClose = "\uE8BB";
+        private const int ListShortcutSelectPrevious = 0;
+        private const int ListShortcutSelectNext = 1;
+        private const int ListShortcutCheck = 2;
+        private const int ListShortcutIgnore = 3;
+        private const int ListShortcutCount = 4;
 
         private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI");
         private static readonly FontFamily NumberFont = new FontFamily("Bahnschrift");
@@ -71,6 +76,7 @@ namespace MaterialScreen
         private bool _saveFailed;
         private bool _showIgnored;
         private bool _scrollMainToTop;
+        private MaterialRow _selectedRow;
 
         private Button _pinButton;
         private System.Windows.Shapes.Path _pinIconPath;
@@ -137,6 +143,11 @@ namespace MaterialScreen
         private TextBlock _hotkeyKeyText;
         private Button _restoreHotkeyButton;
         private TextBlock _hotkeyStatusText;
+        private Button[] _listShortcutButtons;
+        private Border[] _listShortcutBadges;
+        private TextBlock[] _listShortcutKeyTexts;
+        private Button _restoreListShortcutsButton;
+        private int _listShortcutCaptureIndex = -1;
         private Grid _confirmOverlay;
         private Button _confirmResetButton;
         private Button _confirmCancelButton;
@@ -1025,11 +1036,13 @@ namespace MaterialScreen
             };
             overlay.SetResourceReference(Panel.BackgroundProperty, "UiCanvasBrush");
             Grid page = new Grid { Margin = new Thickness(24, 18, 24, 16) };
-            page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            for (int i = 0; i < 7; i++)
+            {
+                page.RowDefinitions.Add(new RowDefinition
+                {
+                    Height = i == 6 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto
+                });
+            }
 
             Grid header = new Grid { Height = 42 };
             header.Background = Brushes.Transparent;
@@ -1095,7 +1108,7 @@ namespace MaterialScreen
             Grid.SetRow(header, 0);
             page.Children.Add(header);
 
-            TextBlock section = MakeText("快捷键", 11.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            TextBlock section = MakeText("全局快捷键", 11.5, Palette.Muted, FontWeights.SemiBold, UiFont);
             section.Margin = new Thickness(0, 20, 0, 8);
             Grid.SetRow(section, 1);
             page.Children.Add(section);
@@ -1166,13 +1179,91 @@ namespace MaterialScreen
             Grid.SetRow(row, 2);
             page.Children.Add(row);
 
+            Grid listSectionHeader = new Grid { Margin = new Thickness(0, 18, 0, 8) };
+            listSectionHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            listSectionHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            TextBlock listSection = MakeText("列表操作快捷键", 11.5, Palette.Muted, FontWeights.SemiBold, UiFont);
+            Grid.SetColumn(listSection, 0);
+            listSectionHeader.Children.Add(listSection);
+
+            _restoreListShortcutsButton = new Button
+            {
+                Style = StyleOf("LinkButtonStyle"),
+                Content = "恢复默认",
+                Padding = new Thickness(8, 3, 8, 3),
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = "把列表操作快捷键恢复为 ↑ ↓ → ←"
+            };
+            _restoreListShortcutsButton.Click += OnRestoreDefaultListShortcutsClick;
+            AutomationProperties.SetName(_restoreListShortcutsButton, "恢复默认列表操作快捷键");
+            Grid.SetColumn(_restoreListShortcutsButton, 1);
+            listSectionHeader.Children.Add(_restoreListShortcutsButton);
+            Grid.SetRow(listSectionHeader, 3);
+            page.Children.Add(listSectionHeader);
+
+            _listShortcutButtons = new Button[ListShortcutCount];
+            _listShortcutBadges = new Border[ListShortcutCount];
+            _listShortcutKeyTexts = new TextBlock[ListShortcutCount];
+            StackPanel listShortcutRows = new StackPanel();
+            for (int i = 0; i < ListShortcutCount; i++)
+            {
+                int shortcutIndex = i;
+                Button shortcutButton = new Button
+                {
+                    Style = StyleOf("SelectorButtonStyle"),
+                    Height = 48,
+                    Padding = new Thickness(13, 0, 12, 0),
+                    Margin = new Thickness(0, 0, 0, 6),
+                    Tag = shortcutIndex,
+                    ToolTip = ListShortcutToolTip(shortcutIndex)
+                };
+                shortcutButton.Click += OnListShortcutRowClick;
+                AutomationProperties.SetName(shortcutButton, "设置" + ListShortcutTitle(shortcutIndex) + "快捷键");
+
+                Grid shortcutContent = new Grid();
+                shortcutContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                shortcutContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                TextBlock titleText = MakeText(ListShortcutTitle(shortcutIndex), 12.5, Palette.Ink, FontWeights.SemiBold, UiFont);
+                Grid.SetColumn(titleText, 0);
+                shortcutContent.Children.Add(titleText);
+
+                Border badge = new Border
+                {
+                    CornerRadius = new CornerRadius(9),
+                    Padding = new Thickness(10, 4, 10, 4),
+                    Margin = new Thickness(10, 0, 0, 0),
+                    MinWidth = 52,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    BorderThickness = new Thickness(1)
+                };
+                badge.SetResourceReference(Border.BackgroundProperty, "UiNavTrackBrush");
+                badge.SetResourceReference(Border.BorderBrushProperty, "UiBorderBrush");
+                TextBlock keyText = MakeText(string.Empty, 12.5, Palette.Ink, FontWeights.SemiBold,
+                    new FontFamily("Bahnschrift, Microsoft YaHei UI"));
+                keyText.HorizontalAlignment = HorizontalAlignment.Center;
+                badge.Child = keyText;
+                Grid.SetColumn(badge, 1);
+                shortcutContent.Children.Add(badge);
+                shortcutButton.Content = shortcutContent;
+
+                _listShortcutButtons[i] = shortcutButton;
+                _listShortcutBadges[i] = badge;
+                _listShortcutKeyTexts[i] = keyText;
+                listShortcutRows.Children.Add(shortcutButton);
+            }
+
+            Grid.SetRow(listShortcutRows, 4);
+            page.Children.Add(listShortcutRows);
+
             _hotkeyStatusText = MakeText("按 Esc 可以返回主界面。", 11, Palette.Muted, FontWeights.Normal, UiFont);
             _hotkeyStatusText.TextWrapping = TextWrapping.Wrap;
             _hotkeyStatusText.LineHeight = 18;
             _hotkeyStatusText.Margin = new Thickness(0, 10, 0, 0);
             _hotkeyStatusText.HorizontalAlignment = HorizontalAlignment.Left;
-            Grid.SetRow(_hotkeyStatusText, 3);
+            Grid.SetRow(_hotkeyStatusText, 5);
             page.Children.Add(_hotkeyStatusText);
+
+            UpdateListShortcutUi();
 
             overlay.Children.Add(page);
             return overlay;

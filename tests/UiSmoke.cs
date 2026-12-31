@@ -83,6 +83,12 @@ internal static class UiSmoke
                solid.Color.R == 255 && solid.Color.G == 255 && solid.Color.B == 255;
     }
 
+    private static bool PressListShortcut(Window window, Key key, ModifierKeys modifiers, bool isRepeat)
+    {
+        object result = Invoke(window, "HandleListShortcutInput", key, modifiers, isRepeat);
+        return result is bool && (bool)result;
+    }
+
     private static T FindAncestor<T>(DependencyObject source) where T : DependencyObject
     {
         DependencyObject current = source;
@@ -832,9 +838,180 @@ internal static class UiSmoke
             Check(hotkeyKeyText.Text == "`" && hotkeyState.PinHotkeyModifiers == 0 &&
                   hotkeyState.PinHotkeyKey == HotkeyConfig.DefaultVirtualKey,
                 "ui: restore-default button resets the hotkey to backtick");
+
+            Button[] listShortcutButtons = Field<Button[]>(window, "_listShortcutButtons");
+            TextBlock[] listShortcutKeyTexts = Field<TextBlock[]>(window, "_listShortcutKeyTexts");
+            Button restoreListShortcutsButton = Field<Button>(window, "_restoreListShortcutsButton");
+            Check(listShortcutButtons != null && listShortcutButtons.Length == 4 &&
+                  listShortcutKeyTexts != null &&
+                  string.Join(",", listShortcutKeyTexts.Select(x => x.Text).ToArray()) == "↑,↓,→,←" &&
+                  AutomationProperties.GetName(listShortcutButtons[0]) == "设置选中上一项快捷键" &&
+                  AutomationProperties.GetName(listShortcutButtons[3]) == "设置忽略 / 取消忽略快捷键",
+                "ui: settings lists four recordable list shortcut rows with arrow defaults");
+            ClickButton(window, listShortcutButtons[0]);
+            Check(Field<int>(window, "_listShortcutCaptureIndex") == 0 &&
+                  listShortcutKeyTexts[0].Text == "请按键…" &&
+                  hotkeyStatus.Text.IndexOf("正在设置列表快捷键", StringComparison.Ordinal) >= 0,
+                "ui: clicking a list shortcut row starts recording that row");
+            Invoke(window, "HandleListShortcutCaptureInput", Key.W, ModifierKeys.Control);
+            FlushDispatcher();
+            Check(Field<int>(window, "_listShortcutCaptureIndex") == -1 &&
+                  listShortcutKeyTexts[0].Text == "Ctrl+W" &&
+                  hotkeyState.ListUpModifiers == (int)HotkeyConfig.ControlModifier &&
+                  hotkeyState.ListUpKey == 0x57 &&
+                  hotkeyStatus.Text.IndexOf("已保存列表快捷键：Ctrl+W", StringComparison.Ordinal) >= 0,
+                "ui: recording Ctrl+W saves the custom list shortcut and shows it in the settings row");
+            bool customShortcutWorks = PressListShortcut(window, Key.W, ModifierKeys.Control, false);
+            Check(customShortcutWorks &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[rows.Count - 1]) &&
+                  !PressListShortcut(window, Key.Up, ModifierKeys.None, false),
+                "ui: a saved custom list shortcut drives navigation while the replaced default no longer applies");
+            Invoke(window, "ClearSelectedRow");
+            ClickButton(window, listShortcutButtons[1]);
+            Invoke(window, "HandleListShortcutCaptureInput", Key.W, ModifierKeys.Control);
+            FlushDispatcher();
+            Check(Field<int>(window, "_listShortcutCaptureIndex") == 1 &&
+                  hotkeyState.ListDownModifiers == 0 &&
+                  hotkeyState.ListDownKey == HotkeyConfig.DefaultListDownKey &&
+                  hotkeyStatus.Text.IndexOf("已经用于", StringComparison.Ordinal) >= 0 &&
+                  hotkeyStatus.Text.IndexOf("选中上一项", StringComparison.Ordinal) >= 0,
+                "ui: a duplicate list shortcut is rejected with the action that already uses it");
+            Invoke(window, "HandleListShortcutCaptureInput", Key.Escape, ModifierKeys.None);
+            FlushDispatcher();
+            Check(Field<int>(window, "_listShortcutCaptureIndex") == -1 &&
+                  hotkeyStatus.Text.IndexOf("已取消修改", StringComparison.Ordinal) >= 0,
+                "ui: Esc cancels list shortcut recording");
+            ClickButton(window, restoreListShortcutsButton);
+            Check(hotkeyState.ListUpModifiers == 0 && hotkeyState.ListUpKey == HotkeyConfig.DefaultListUpKey &&
+                  hotkeyState.ListDownKey == HotkeyConfig.DefaultListDownKey &&
+                  hotkeyState.ListCheckKey == HotkeyConfig.DefaultListCheckKey &&
+                  hotkeyState.ListIgnoreKey == HotkeyConfig.DefaultListIgnoreKey &&
+                  string.Join(",", listShortcutKeyTexts.Select(x => x.Text).ToArray()) == "↑,↓,→,←",
+                "ui: restore-default resets all four list shortcuts to arrow keys");
             ClickButton(window, settingsBackButton);
             Check(settingsOverlay.Visibility == Visibility.Collapsed,
                 "ui: settings back button returns to the material screen");
+
+            // 1b. Keyboard row selection and actions (Up/Down/Right/Left by default).
+            Check(Field<MaterialRow>(window, "_selectedRow") == null,
+                "ui: no material row is selected before keyboard navigation");
+            Check(PressListShortcut(window, Key.Down, ModifierKeys.None, false) &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[0]) &&
+                  rows[0].IsSelected,
+                "ui: Down selects the first material row when nothing is selected");
+            FlushDispatcher();
+            DependencyObject keyboardSelectedContainer =
+                (DependencyObject)rowsList.ItemContainerGenerator.ContainerFromItem(rows[0]);
+            Border keyboardSelectedCard = FindDescendants<Border>(keyboardSelectedContainer).First();
+            Check(((SolidColorBrush)keyboardSelectedCard.Background).Color == Color.FromRgb(0xE8, 0xF2, 0xEB),
+                "ui: selecting a row visibly highlights its card");
+            Check(PressListShortcut(window, Key.Down, ModifierKeys.None, false) &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[1]) &&
+                  !rows[0].IsSelected && rows[1].IsSelected,
+                "ui: Down moves selection to the next row and clears the old highlight");
+            Check(PressListShortcut(window, Key.Up, ModifierKeys.None, false) &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[0]) &&
+                  PressListShortcut(window, Key.Up, ModifierKeys.None, false) &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[0]),
+                "ui: Up moves selection upward and stops at the first row");
+            for (int i = 0; i < 15; i++)
+            {
+                PressListShortcut(window, Key.Down, ModifierKeys.None, false);
+            }
+
+            FlushDispatcher();
+            rowsScroll.UpdateLayout();
+            FlushDispatcher();
+            Check(object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[15]) &&
+                  rows[15].IsSelected && rowsScroll.VerticalOffset > 0,
+                "ui: selecting further down scrolls the highlighted row into view");
+            for (int i = 0; i < 15; i++)
+            {
+                PressListShortcut(window, Key.Up, ModifierKeys.None, false);
+            }
+
+            FlushDispatcher();
+            rowsScroll.UpdateLayout();
+            FlushDispatcher();
+            Check(object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[0]) &&
+                  rowsScroll.VerticalOffset == 0,
+                "ui: moving keyboard selection back up returns the view to the top row");
+
+            MaterialRow keyboardChecked = rows[0];
+            bool rightHandled = PressListShortcut(window, Key.Right, ModifierKeys.None, false);
+            FlushDispatcher();
+            Check(rightHandled && rows[rows.Count - 1] == keyboardChecked && keyboardChecked.IsChecked &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[0]) &&
+                  rows[0].IsSelected && !keyboardChecked.IsSelected &&
+                  progress.Text == "已完成 1 / 29 项",
+                "ui: Right checks the selected row, moves it to the checked tail and selects the next row");
+
+            MaterialRow keyboardIgnoredFirst = rows[0];
+            bool leftHandled = PressListShortcut(window, Key.Left, ModifierKeys.None, false);
+            FlushDispatcher();
+            Check(leftHandled && ignoredRows.Count == 1 && ignoredRows[0] == keyboardIgnoredFirst &&
+                  !keyboardIgnoredFirst.IsChecked && rows.Count == 28 &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[0]) &&
+                  rows[0].IsSelected,
+                "ui: Left ignores the selected row and advances selection in the main list");
+
+            MaterialRow keyboardIgnoredSecond = rows[0];
+            PressListShortcut(window, Key.Left, ModifierKeys.None, false);
+            FlushDispatcher();
+            Check(ignoredRows.Count == 2 && ignoredRows[1] == keyboardIgnoredSecond &&
+                  rows.Count == 27 &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[0]) &&
+                  rows[0].IsSelected,
+                "ui: repeated Left keeps ignoring the next selected row from the keyboard");
+
+            ClickButton(window, ignoreTab);
+            Check(Field<bool>(window, "_showIgnored") &&
+                  Field<MaterialRow>(window, "_selectedRow") == null,
+                "ui: switching to the ignore list clears the main-list keyboard selection");
+            Check(PressListShortcut(window, Key.Down, ModifierKeys.None, false) &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), ignoredRows[0]) &&
+                  ignoredRows[0].IsSelected,
+                "ui: Down selects the first row of the ignore list");
+            MaterialRow keyboardRestoredChecked = ignoredRows[0];
+            bool rightInIgnore = PressListShortcut(window, Key.Right, ModifierKeys.None, false);
+            FlushDispatcher();
+            Check(rightInIgnore && ignoredRows.Count == 1 && rows.Count == 28 &&
+                  rows.Any(x => x.Name == keyboardRestoredChecked.Name && x.IsChecked) &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), ignoredRows[0]) &&
+                  ignoredRows[0].IsSelected && IsMainSorted(rows),
+                "ui: Right in the ignore list restores the row as checked, advances selection and sorts the main list");
+
+            MaterialRow keyboardCanceledIgnore = ignoredRows[0];
+            bool leftInIgnore = PressListShortcut(window, Key.Left, ModifierKeys.None, false);
+            FlushDispatcher();
+            Check(leftInIgnore && ignoredRows.Count == 0 && rows.Count == 29 &&
+                  rows.Any(x => x.Name == keyboardCanceledIgnore.Name && !x.IsChecked) &&
+                  Field<MaterialRow>(window, "_selectedRow") == null &&
+                  IsMainSorted(rows) && Field<bool>(window, "_scrollMainToTop"),
+                "ui: Left in the ignore list cancels ignore, re-sorts the main list and clears the emptied selection");
+
+            ClickButton(window, mainTab);
+            FlushDispatcher();
+            rowsScroll.UpdateLayout();
+            FlushDispatcher();
+            Check(!Field<bool>(window, "_showIgnored") && rows[0].Name == "石砖墙" &&
+                  IsMainSorted(rows) && rowsScroll.VerticalOffset == 0 &&
+                  Field<MaterialRow>(window, "_selectedRow") == null,
+                "ui: after keyboard restores, the main list opens sorted from the highest requirement at the top");
+            Check(PressListShortcut(window, Key.Down, ModifierKeys.None, false) &&
+                  object.ReferenceEquals(Field<MaterialRow>(window, "_selectedRow"), rows[0]) &&
+                  rows[0].IsSelected,
+                "ui: Down selects the first row again in the refreshed main view");
+
+            ClickButton(window, reset);
+            Thread.Sleep(220);
+            FlushDispatcher();
+            ClickButton(window, Field<Button>(window, "_confirmResetButton"));
+            FlushDispatcher();
+            Check(rows.Count == 29 && ignoredRows.Count == 0 && CheckedCount(window) == 0 &&
+                  rows[0].Name == "平滑石头台阶" &&
+                  Field<MaterialRow>(window, "_selectedRow") == null,
+                "ui: reset after keyboard actions restores the initial list and clears selection");
 
             // 2. Drive real routed Click events through the rendered row buttons.
             MaterialRow first = rows[0];

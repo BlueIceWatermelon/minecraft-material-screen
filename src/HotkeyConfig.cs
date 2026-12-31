@@ -4,6 +4,10 @@ namespace MaterialScreen
     public static class HotkeyConfig
     {
         public const int DefaultVirtualKey = 0xC0; // VK_OEM_3, the ` / ~ key
+        public const int DefaultListUpKey = 0x26; // Up arrow
+        public const int DefaultListDownKey = 0x28; // Down arrow
+        public const int DefaultListCheckKey = 0x27; // Right arrow
+        public const int DefaultListIgnoreKey = 0x25; // Left arrow
         public const uint AltModifier = 0x0001;
         public const uint ControlModifier = 0x0002;
         public const uint ShiftModifier = 0x0004;
@@ -21,7 +25,32 @@ namespace MaterialScreen
                 : DefaultVirtualKey;
         }
 
+        public static int NormalizeListVirtualKey(int storedVirtualKey, int fallback)
+        {
+            return storedVirtualKey > 0 && storedVirtualKey <= 0xFE
+                ? storedVirtualKey
+                : fallback;
+        }
+
         public static string Format(uint modifiers, int virtualKey)
+        {
+            return ModifierPrefix(modifiers) + GetKeyName(virtualKey);
+        }
+
+        public static string FormatListShortcut(uint modifiers, int virtualKey)
+        {
+            string prefix = ModifierPrefix(modifiers);
+            switch (virtualKey)
+            {
+                case 0x25: return prefix + "←";
+                case 0x26: return prefix + "↑";
+                case 0x27: return prefix + "→";
+                case 0x28: return prefix + "↓";
+                default: return prefix + GetKeyName(virtualKey);
+            }
+        }
+
+        private static string ModifierPrefix(uint modifiers)
         {
             string prefix = string.Empty;
             if ((modifiers & ControlModifier) != 0)
@@ -39,7 +68,7 @@ namespace MaterialScreen
                 prefix += "Shift+";
             }
 
-            return prefix + GetKeyName(virtualKey);
+            return prefix;
         }
 
         public static string GetKeyName(int virtualKey)

@@ -42,6 +42,7 @@ namespace MaterialScreen
         private readonly string _name;
         private readonly long _total;
         private bool _isChecked;
+        private bool _isSelected;
         private string _iconPath;
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -102,6 +103,21 @@ namespace MaterialScreen
                 OnPropertyChanged("IsChecked");
                 OnPropertyChanged("CheckToolTip");
                 OnPropertyChanged("CheckAutomationName");
+            }
+        }
+
+        public bool IsSelected
+        {
+            get { return _isSelected; }
+            set
+            {
+                if (_isSelected == value)
+                {
+                    return;
+                }
+
+                _isSelected = value;
+                OnPropertyChanged("IsSelected");
             }
         }
 
@@ -172,13 +188,37 @@ namespace MaterialScreen
         public bool ShortcutCreated { get; set; }
         public int PinHotkeyModifiers { get; set; }
         public int PinHotkeyKey { get; set; }
+        public int ListUpModifiers { get; set; }
+        public int ListUpKey { get; set; }
+        public int ListDownModifiers { get; set; }
+        public int ListDownKey { get; set; }
+        public int ListCheckModifiers { get; set; }
+        public int ListCheckKey { get; set; }
+        public int ListIgnoreModifiers { get; set; }
+        public int ListIgnoreKey { get; set; }
         public Dictionary<string, FileProgress> Files { get; set; }
 
         public AppState()
         {
             Version = 2;
             PinHotkeyKey = HotkeyConfig.DefaultVirtualKey;
+            ListUpKey = HotkeyConfig.DefaultListUpKey;
+            ListDownKey = HotkeyConfig.DefaultListDownKey;
+            ListCheckKey = HotkeyConfig.DefaultListCheckKey;
+            ListIgnoreKey = HotkeyConfig.DefaultListIgnoreKey;
             Files = new Dictionary<string, FileProgress>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        public void NormalizeListShortcuts()
+        {
+            ListUpModifiers = (int)HotkeyConfig.NormalizeModifiers(ListUpModifiers);
+            ListDownModifiers = (int)HotkeyConfig.NormalizeModifiers(ListDownModifiers);
+            ListCheckModifiers = (int)HotkeyConfig.NormalizeModifiers(ListCheckModifiers);
+            ListIgnoreModifiers = (int)HotkeyConfig.NormalizeModifiers(ListIgnoreModifiers);
+            ListUpKey = HotkeyConfig.NormalizeListVirtualKey(ListUpKey, HotkeyConfig.DefaultListUpKey);
+            ListDownKey = HotkeyConfig.NormalizeListVirtualKey(ListDownKey, HotkeyConfig.DefaultListDownKey);
+            ListCheckKey = HotkeyConfig.NormalizeListVirtualKey(ListCheckKey, HotkeyConfig.DefaultListCheckKey);
+            ListIgnoreKey = HotkeyConfig.NormalizeListVirtualKey(ListIgnoreKey, HotkeyConfig.DefaultListIgnoreKey);
         }
     }
 }

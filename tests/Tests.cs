@@ -183,6 +183,15 @@ internal static class Tests
             "hotkey: missing virtual key falls back to backtick");
         Eq(0x4D, HotkeyConfig.NormalizeVirtualKey(0x4D),
             "hotkey: a saved virtual key is preserved");
+        Eq("↑", HotkeyConfig.FormatListShortcut(0, HotkeyConfig.DefaultListUpKey),
+            "hotkey: list Up shortcut is displayed as an up arrow");
+        Eq("Ctrl+→", HotkeyConfig.FormatListShortcut(HotkeyConfig.ControlModifier, HotkeyConfig.DefaultListCheckKey),
+            "hotkey: list shortcuts can combine modifiers with arrow glyphs");
+        Eq("Alt+W", HotkeyConfig.FormatListShortcut(HotkeyConfig.AltModifier, 0x57),
+            "hotkey: non-arrow list shortcuts use the normal key name");
+        Eq(HotkeyConfig.DefaultListDownKey,
+            HotkeyConfig.NormalizeListVirtualKey(0, HotkeyConfig.DefaultListDownKey),
+            "hotkey: missing list virtual key falls back to its default");
     }
 
     private static ParsedMaterialList FourItems()
@@ -353,6 +362,12 @@ internal static class Tests
             state.ShortcutCreated = true;
             state.PinHotkeyModifiers = (int)HotkeyConfig.ControlModifier;
             state.PinHotkeyKey = 0x4D;
+            state.ListUpModifiers = (int)HotkeyConfig.ShiftModifier;
+            state.ListUpKey = 0x57;
+            state.ListDownModifiers = (int)HotkeyConfig.AltModifier;
+            state.ListDownKey = 0x53;
+            state.ListCheckKey = 0x44;
+            state.ListIgnoreKey = 0x41;
             FileProgress progress = new FileProgress();
             progress.Queue = new List<string> { "脚手架", "平滑石头台阶" };
             progress.Checked = new List<string> { "平滑石头台阶" };
@@ -371,6 +386,11 @@ internal static class Tests
             Eq(0x4D, loaded.PinHotkeyKey, "state: custom pin hotkey round-trips");
             Eq((int)HotkeyConfig.ControlModifier, loaded.PinHotkeyModifiers,
                 "state: custom pin hotkey modifiers round-trip");
+            Check(loaded.ListUpModifiers == (int)HotkeyConfig.ShiftModifier && loaded.ListUpKey == 0x57 &&
+                  loaded.ListDownModifiers == (int)HotkeyConfig.AltModifier && loaded.ListDownKey == 0x53 &&
+                  loaded.ListCheckModifiers == 0 && loaded.ListCheckKey == 0x44 &&
+                  loaded.ListIgnoreModifiers == 0 && loaded.ListIgnoreKey == 0x41,
+                "state: custom list shortcuts round-trip");
             FileProgress restored = loaded.Files[StateStore.PathKey(state.LastFile)];
             Check(restored != null, "state: progress entry found case-insensitively");
             Eq("脚手架,平滑石头台阶", string.Join(",", restored.Queue.ToArray()), "state: queue order round-trips");
@@ -392,6 +412,13 @@ internal static class Tests
             Eq(HotkeyConfig.DefaultVirtualKey, legacy.PinHotkeyKey,
                 "state: legacy state defaults to the backtick pin hotkey");
             Eq(0, legacy.PinHotkeyModifiers, "state: legacy pin hotkey has no modifiers");
+            Check(legacy.ListUpKey == HotkeyConfig.DefaultListUpKey &&
+                  legacy.ListDownKey == HotkeyConfig.DefaultListDownKey &&
+                  legacy.ListCheckKey == HotkeyConfig.DefaultListCheckKey &&
+                  legacy.ListIgnoreKey == HotkeyConfig.DefaultListIgnoreKey &&
+                  legacy.ListUpModifiers == 0 && legacy.ListDownModifiers == 0 &&
+                  legacy.ListCheckModifiers == 0 && legacy.ListIgnoreModifiers == 0,
+                "state: legacy state defaults list shortcuts to the four arrow keys");
 
             File.WriteAllText(store.StateFilePath, "{ this is not json", Encoding.UTF8);
             AppState bad = new StateStore(scratch).Load();

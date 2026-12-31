@@ -94,6 +94,7 @@ namespace MaterialScreen
                 // Version 1 documents simply have no Ignored list; the normalization above
                 // upgrades them in memory without losing their queue or checked marks.
                 state.Version = 2;
+                state.NormalizeListShortcuts();
 
                 return state;
             }

@@ -51,7 +51,8 @@ namespace MaterialScreen
             "UiPinActiveBrush", "UiPinActiveBorderBrush",
             "UiLinkFillBrush", "UiLinkBorderBrush", "UiLinkHoverBrush", "UiLinkPressedBrush",
             "UiActiveFillBrush", "UiChromeDisabledOpacity",
-            "UiSubtleBorderBrush", "UiCardCheckedBorderBrush", "UiIgnoredBorderBrush"
+            "UiSubtleBorderBrush", "UiCardCheckedBorderBrush", "UiIgnoredBorderBrush",
+            "UiSelectionFillBrush", "UiSelectionBorderBrush"
         };
 
         private static readonly string[] ThemePreservedTransparentKeys = new string[]
@@ -65,7 +66,8 @@ namespace MaterialScreen
             "UiLinkBorderTransparentBrush", "UiLinkHoverTransparentBrush",
             "UiLinkPressedTransparentBrush", "UiActiveFillTransparentBrush",
             "UiChromeDisabledOpacityTransparent", "UiSubtleBorderTransparentBrush",
-            "UiCardCheckedBorderTransparentBrush", "UiIgnoredBorderTransparentBrush"
+            "UiCardCheckedBorderTransparentBrush", "UiIgnoredBorderTransparentBrush",
+            "UiSelectionFillTransparentBrush", "UiSelectionBorderTransparentBrush"
         };
 
         private static readonly string[] ThemeForegroundKeys = new string[]
@@ -261,6 +263,7 @@ namespace MaterialScreen
 
         private void ReplaceRows(ObservableCollection<MaterialRow> rows)
         {
+            ClearSelectedRow();
             _rows.Clear();
             foreach (MaterialRow row in rows)
             {
@@ -270,6 +273,7 @@ namespace MaterialScreen
 
         private void ReplaceIgnoredRows(ObservableCollection<MaterialRow> rows)
         {
+            ClearSelectedRow();
             _ignoredRows.Clear();
             foreach (MaterialRow row in rows)
             {
@@ -367,6 +371,7 @@ namespace MaterialScreen
         {
             _showIgnored = false;
             _scrollMainToTop = false;
+            ClearSelectedRow();
             _ignoredRows.Clear();
             _ignoredScroll.Visibility = Visibility.Collapsed;
             _progressPanel.Visibility = Visibility.Visible;
@@ -548,6 +553,7 @@ namespace MaterialScreen
 
         private void UpdateListView()
         {
+            EnsureSelectionValid();
             if (_parsed == null)
             {
                 return;
@@ -1022,6 +1028,265 @@ namespace MaterialScreen
             }));
         }
 
+        // ---- Keyboard row selection ---------------------------------------------------
+
+        private ObservableCollection<MaterialRow> ActiveRows
+        {
+            get { return _showIgnored ? _ignoredRows : _rows; }
+        }
+
+        private void ClearSelectedRow()
+        {
+            if (_selectedRow != null)
+            {
+                _selectedRow.IsSelected = false;
+                _selectedRow = null;
+            }
+        }
+
+        private void SetSelectedRow(MaterialRow row, bool scrollIntoView)
+        {
+            if (!ReferenceEquals(_selectedRow, row))
+            {
+                if (_selectedRow != null)
+                {
+                    _selectedRow.IsSelected = false;
+                }
+
+                _selectedRow = row;
+                if (_selectedRow != null)
+                {
+                    _selectedRow.IsSelected = true;
+                }
+            }
+
+            if (row != null && scrollIntoView)
+            {
+                ScrollSelectedRowIntoView();
+            }
+        }
+
+        private void EnsureSelectionValid()
+        {
+            if (_selectedRow != null && !ActiveRows.Contains(_selectedRow))
+            {
+                ClearSelectedRow();
+            }
+        }
+
+        private void SelectRowAt(ObservableCollection<MaterialRow> rows, int index)
+        {
+            if (rows == null || rows.Count == 0)
+            {
+                ClearSelectedRow();
+                return;
+            }
+
+            if (index < 0)
+            {
+                index = 0;
+            }
+            else if (index >= rows.Count)
+            {
+                index = rows.Count - 1;
+            }
+
+            SetSelectedRow(rows[index], true);
+        }
+
+        private void MoveSelection(int delta)
+        {
+            ObservableCollection<MaterialRow> rows = ActiveRows;
+            if (rows.Count == 0)
+            {
+                ClearSelectedRow();
+                return;
+            }
+
+            int index = _selectedRow == null ? -1 : rows.IndexOf(_selectedRow);
+            if (delta < 0)
+            {
+                index = index < 0 ? rows.Count - 1 : Math.Max(0, index - 1);
+            }
+            else
+            {
+                index = index < 0 ? 0 : Math.Min(rows.Count - 1, index + 1);
+            }
+
+            SetSelectedRow(rows[index], true);
+        }
+
+        private void ScrollSelectedRowIntoView()
+        {
+            MaterialRow row = _selectedRow;
+            if (row == null)
+            {
+                return;
+            }
+
+            ItemsControl list = _showIgnored ? _ignoredList : _rowsList;
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate
+            {
+                if (!ReferenceEquals(_selectedRow, row))
+                {
+                    return;
+                }
+
+                FrameworkElement container = list.ItemContainerGenerator.ContainerFromItem(row) as FrameworkElement;
+                if (container != null)
+                {
+                    container.BringIntoView();
+                }
+            }));
+        }
+
+        private bool MatchesListShortcut(int shortcutIndex, uint modifiers, int virtualKey)
+        {
+            return ListShortcutModifiers(shortcutIndex) == modifiers &&
+                   ListShortcutKey(shortcutIndex) == virtualKey;
+        }
+
+        private bool HandleListShortcutInput(Key key, ModifierKeys modifiers, bool isRepeat)
+        {
+            if (_parsed == null || _hotkeyCapturing || _listShortcutCaptureIndex >= 0 ||
+                (modifiers & ModifierKeys.Windows) != 0)
+            {
+                return false;
+            }
+
+            int virtualKey = KeyInterop.VirtualKeyFromKey(key);
+            if (virtualKey <= 0)
+            {
+                return false;
+            }
+
+            uint winModifiers = (uint)(modifiers & (ModifierKeys.Alt | ModifierKeys.Control | ModifierKeys.Shift));
+            if (MatchesListShortcut(ListShortcutSelectPrevious, winModifiers, virtualKey))
+            {
+                MoveSelection(-1);
+                return true;
+            }
+
+            if (MatchesListShortcut(ListShortcutSelectNext, winModifiers, virtualKey))
+            {
+                MoveSelection(1);
+                return true;
+            }
+
+            if (MatchesListShortcut(ListShortcutCheck, winModifiers, virtualKey))
+            {
+                if (!isRepeat)
+                {
+                    ToggleSelectedRow();
+                }
+
+                return true;
+            }
+
+            if (MatchesListShortcut(ListShortcutIgnore, winModifiers, virtualKey))
+            {
+                if (!isRepeat)
+                {
+                    IgnoreOrCancelSelectedRow();
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        private void ToggleSelectedRow()
+        {
+            MaterialRow row = _selectedRow;
+            if (row == null)
+            {
+                return;
+            }
+
+            if (_showIgnored)
+            {
+                int index = _ignoredRows.IndexOf(row);
+                if (index < 0)
+                {
+                    return;
+                }
+
+                RestoreIgnoredMain(row, true);
+                SelectRowAt(_ignoredRows, index);
+            }
+            else
+            {
+                int index = _rows.IndexOf(row);
+                if (index < 0)
+                {
+                    return;
+                }
+
+                ToggleMainRow(row);
+                SelectRowAt(_rows, index);
+            }
+        }
+
+        private void IgnoreOrCancelSelectedRow()
+        {
+            MaterialRow row = _selectedRow;
+            if (row == null)
+            {
+                return;
+            }
+
+            if (_showIgnored)
+            {
+                int index = _ignoredRows.IndexOf(row);
+                if (index < 0)
+                {
+                    return;
+                }
+
+                RestoreIgnoredMain(row, false);
+                SelectRowAt(_ignoredRows, index);
+            }
+            else
+            {
+                int index = _rows.IndexOf(row);
+                if (index < 0)
+                {
+                    return;
+                }
+
+                IgnoreMainRow(row);
+                SelectRowAt(_rows, index);
+            }
+        }
+
+        private void IgnoreMainRow(MaterialRow row)
+        {
+            if (MaterialQueue.IgnoreRow(_rows, _ignoredRows, row))
+            {
+                PersistProgress();
+                UpdateChrome();
+            }
+        }
+
+        private void ToggleMainRow(MaterialRow row)
+        {
+            MaterialQueue.ToggleAndMoveToEnd(_rows, row);
+            PersistProgress();
+            UpdateChrome();
+        }
+
+        private void RestoreIgnoredMain(MaterialRow row, bool asChecked)
+        {
+            if (MaterialQueue.RestoreIgnoredRow(_ignoredRows, _rows, row, asChecked))
+            {
+                MaterialQueue.SortByTotalDescending(_rows, null);
+                _scrollMainToTop = true;
+                PersistProgress();
+                UpdateChrome();
+            }
+        }
+
         // ---- Folder and file commands -------------------------------------------------
 
         private void OnChooseFolderClick(object sender, RoutedEventArgs e)
@@ -1171,11 +1436,278 @@ namespace MaterialScreen
             get { return HotkeyConfig.NormalizeVirtualKey(_state.PinHotkeyKey); }
         }
 
+        private static string ListShortcutTitle(int index)
+        {
+            switch (index)
+            {
+                case ListShortcutSelectPrevious: return "选中上一项";
+                case ListShortcutSelectNext: return "选中下一项";
+                case ListShortcutCheck: return "打勾 / 取消勾选";
+                case ListShortcutIgnore: return "忽略 / 取消忽略";
+                default: return "列表操作";
+            }
+        }
+
+        private static string ListShortcutToolTip(int index)
+        {
+            switch (index)
+            {
+                case ListShortcutSelectPrevious: return "在当前列表中选中上一项";
+                case ListShortcutSelectNext: return "在当前列表中选中下一项";
+                case ListShortcutCheck: return "主列表里打勾或取消勾选；忽略列表里打勾并放回主列表";
+                case ListShortcutIgnore: return "主列表里忽略当前项；忽略列表里取消忽略";
+                default: return string.Empty;
+            }
+        }
+
+        private int ListShortcutKey(int index)
+        {
+            switch (index)
+            {
+                case ListShortcutSelectPrevious:
+                    return HotkeyConfig.NormalizeListVirtualKey(_state.ListUpKey, HotkeyConfig.DefaultListUpKey);
+                case ListShortcutSelectNext:
+                    return HotkeyConfig.NormalizeListVirtualKey(_state.ListDownKey, HotkeyConfig.DefaultListDownKey);
+                case ListShortcutCheck:
+                    return HotkeyConfig.NormalizeListVirtualKey(_state.ListCheckKey, HotkeyConfig.DefaultListCheckKey);
+                case ListShortcutIgnore:
+                    return HotkeyConfig.NormalizeListVirtualKey(_state.ListIgnoreKey, HotkeyConfig.DefaultListIgnoreKey);
+                default:
+                    return 0;
+            }
+        }
+
+        private uint ListShortcutModifiers(int index)
+        {
+            switch (index)
+            {
+                case ListShortcutSelectPrevious:
+                    return HotkeyConfig.NormalizeModifiers(_state.ListUpModifiers);
+                case ListShortcutSelectNext:
+                    return HotkeyConfig.NormalizeModifiers(_state.ListDownModifiers);
+                case ListShortcutCheck:
+                    return HotkeyConfig.NormalizeModifiers(_state.ListCheckModifiers);
+                case ListShortcutIgnore:
+                    return HotkeyConfig.NormalizeModifiers(_state.ListIgnoreModifiers);
+                default:
+                    return 0;
+            }
+        }
+
+        private void StoreListShortcut(int index, uint modifiers, int virtualKey)
+        {
+            switch (index)
+            {
+                case ListShortcutSelectPrevious:
+                    _state.ListUpModifiers = (int)modifiers;
+                    _state.ListUpKey = virtualKey;
+                    break;
+                case ListShortcutSelectNext:
+                    _state.ListDownModifiers = (int)modifiers;
+                    _state.ListDownKey = virtualKey;
+                    break;
+                case ListShortcutCheck:
+                    _state.ListCheckModifiers = (int)modifiers;
+                    _state.ListCheckKey = virtualKey;
+                    break;
+                case ListShortcutIgnore:
+                    _state.ListIgnoreModifiers = (int)modifiers;
+                    _state.ListIgnoreKey = virtualKey;
+                    break;
+            }
+        }
+
+        private void UpdateListShortcutUi()
+        {
+            if (_listShortcutButtons == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _listShortcutButtons.Length; i++)
+            {
+                if (_listShortcutCaptureIndex == i)
+                {
+                    _listShortcutBadges[i].SetResourceReference(Border.BackgroundProperty, "UiAccentSoftBrush");
+                    _listShortcutBadges[i].SetResourceReference(Border.BorderBrushProperty, "UiAccentBorderBrush");
+                    _listShortcutKeyTexts[i].Text = "请按键…";
+                    SetThemedForeground(_listShortcutKeyTexts[i], TextBlock.ForegroundProperty, Palette.Accent);
+                }
+                else
+                {
+                    _listShortcutBadges[i].SetResourceReference(Border.BackgroundProperty, "UiNavTrackBrush");
+                    _listShortcutBadges[i].SetResourceReference(Border.BorderBrushProperty, "UiBorderBrush");
+                    _listShortcutKeyTexts[i].Text = HotkeyConfig.FormatListShortcut(
+                        ListShortcutModifiers(i), ListShortcutKey(i));
+                    SetThemedForeground(_listShortcutKeyTexts[i], TextBlock.ForegroundProperty, Palette.Ink);
+                }
+            }
+        }
+
+        private void OnListShortcutRowClick(object sender, RoutedEventArgs e)
+        {
+            Button button = sender as Button;
+            if (button == null || !(button.Tag is int))
+            {
+                return;
+            }
+
+            BeginListShortcutCapture((int)button.Tag);
+        }
+
+        private void BeginListShortcutCapture(int index)
+        {
+            if (_hotkeyCapturing)
+            {
+                CancelHotkeyCapture();
+            }
+
+            if (_listShortcutCaptureIndex == index)
+            {
+                CancelListShortcutCapture();
+                return;
+            }
+
+            _listShortcutCaptureIndex = index;
+            UpdateListShortcutUi();
+            SetHotkeyStatus("正在设置列表快捷键：按下新的按键组合，按 Esc 退出。", Palette.Muted);
+            if (index >= 0 && index < _listShortcutButtons.Length)
+            {
+                _listShortcutButtons[index].Focus();
+            }
+        }
+
+        private void ResetListShortcutCapture()
+        {
+            if (_listShortcutCaptureIndex < 0)
+            {
+                return;
+            }
+
+            _listShortcutCaptureIndex = -1;
+            UpdateListShortcutUi();
+        }
+
+        private void CancelListShortcutCapture()
+        {
+            int index = _listShortcutCaptureIndex;
+            if (index < 0)
+            {
+                return;
+            }
+
+            _listShortcutCaptureIndex = -1;
+            UpdateListShortcutUi();
+            SetHotkeyStatus("已取消修改，当前快捷键：" +
+                            HotkeyConfig.FormatListShortcut(ListShortcutModifiers(index), ListShortcutKey(index)),
+                Palette.Muted);
+            if (index < _listShortcutButtons.Length)
+            {
+                _listShortcutButtons[index].Focus();
+            }
+        }
+
+        private bool HandleListShortcutCaptureInput(Key key, ModifierKeys modifiers)
+        {
+            int index = _listShortcutCaptureIndex;
+            if (index < 0)
+            {
+                return false;
+            }
+
+            if (key == Key.Escape)
+            {
+                CancelListShortcutCapture();
+                return true;
+            }
+
+            if (key == Key.None || IsHotkeyModifierKey(key))
+            {
+                return true;
+            }
+
+            if ((modifiers & ModifierKeys.Windows) != 0)
+            {
+                SetHotkeyStatus("暂不支持 Win 键组合，换一个试试。", Palette.WarningText);
+                return true;
+            }
+
+            if (key == Key.DeadCharProcessed || key == Key.ImeProcessed)
+            {
+                SetHotkeyStatus("这个按键不支持，换一个试试。", Palette.WarningText);
+                return true;
+            }
+
+            int virtualKey = KeyInterop.VirtualKeyFromKey(key);
+            if (virtualKey <= 0)
+            {
+                SetHotkeyStatus("这个按键不支持，换一个试试。", Palette.WarningText);
+                return true;
+            }
+
+            uint winModifiers = (uint)(modifiers & (ModifierKeys.Alt | ModifierKeys.Control | ModifierKeys.Shift));
+            for (int i = 0; i < ListShortcutCount; i++)
+            {
+                if (i == index)
+                {
+                    continue;
+                }
+
+                if (ListShortcutKey(i) == virtualKey && ListShortcutModifiers(i) == winModifiers)
+                {
+                    SetHotkeyStatus("这个按键已经用于“" + ListShortcutTitle(i) + "”，换一个试试。",
+                        Palette.WarningText);
+                    return true;
+                }
+            }
+
+            if (virtualKey == CurrentHotkeyVirtualKey && winModifiers == CurrentHotkeyModifiers)
+            {
+                SetHotkeyStatus("这个按键已经用于全局“显示并置顶”，换一个试试。", Palette.WarningText);
+                return true;
+            }
+
+            StoreListShortcut(index, winModifiers, virtualKey);
+            _listShortcutCaptureIndex = -1;
+            SaveStateSafe();
+            UpdateListShortcutUi();
+            SetHotkeyStatus("已保存列表快捷键：" +
+                            HotkeyConfig.FormatListShortcut(winModifiers, virtualKey), Palette.Accent);
+            if (index < _listShortcutButtons.Length)
+            {
+                _listShortcutButtons[index].Focus();
+            }
+
+            return true;
+        }
+
+        private void OnRestoreDefaultListShortcutsClick(object sender, RoutedEventArgs e)
+        {
+            if (_hotkeyCapturing)
+            {
+                CancelHotkeyCapture();
+            }
+
+            ResetListShortcutCapture();
+            _state.ListUpModifiers = 0;
+            _state.ListUpKey = HotkeyConfig.DefaultListUpKey;
+            _state.ListDownModifiers = 0;
+            _state.ListDownKey = HotkeyConfig.DefaultListDownKey;
+            _state.ListCheckModifiers = 0;
+            _state.ListCheckKey = HotkeyConfig.DefaultListCheckKey;
+            _state.ListIgnoreModifiers = 0;
+            _state.ListIgnoreKey = HotkeyConfig.DefaultListIgnoreKey;
+            SaveStateSafe();
+            UpdateListShortcutUi();
+            SetHotkeyStatus("已恢复默认列表快捷键：↑ ↓ → ←", Palette.Accent);
+        }
+
         private void OnSettingsClick(object sender, RoutedEventArgs e)
         {
             CloseFilePopup();
             HideConfirmReset(false);
             _hotkeyCapturing = false;
+            ResetListShortcutCapture();
             UpdateHotkeyUi();
             SetHotkeyStatus(
                 string.IsNullOrEmpty(_hotkeyRegistrationError) ? "按 Esc 可以返回主界面。" : _hotkeyRegistrationError,
@@ -1199,6 +1731,7 @@ namespace MaterialScreen
                 CancelHotkeyCapture();
             }
 
+            ResetListShortcutCapture();
             _settingsOverlay.Visibility = Visibility.Collapsed;
             Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate
             {
@@ -1215,6 +1748,7 @@ namespace MaterialScreen
             }
 
             // Suspend the old global hotkey while recording so pressing it can be captured safely.
+            ResetListShortcutCapture();
             UnregisterCurrentHotkey();
             _hotkeyCapturing = true;
             UpdateHotkeyUi();
@@ -1224,6 +1758,7 @@ namespace MaterialScreen
 
         private void OnRestoreDefaultHotkeyClick(object sender, RoutedEventArgs e)
         {
+            ResetListShortcutCapture();
             _hotkeyCapturing = false;
             ApplyHotkey(0, HotkeyConfig.DefaultVirtualKey, true);
         }
@@ -1441,6 +1976,7 @@ namespace MaterialScreen
             }
 
             CloseFilePopup();
+            ClearSelectedRow();
             _showIgnored = showIgnored;
             UpdateNavigation();
             UpdateListView();
@@ -1726,12 +2262,7 @@ namespace MaterialScreen
             string action = button.Tag as string;
             if (action == "ignore")
             {
-                if (MaterialQueue.IgnoreRow(_rows, _ignoredRows, row))
-                {
-                    PersistProgress();
-                    UpdateChrome();
-                }
-
+                IgnoreMainRow(row);
                 return;
             }
 
@@ -1740,9 +2271,7 @@ namespace MaterialScreen
                 return;
             }
 
-            MaterialQueue.ToggleAndMoveToEnd(_rows, row);
-            PersistProgress();
-            UpdateChrome();
+            ToggleMainRow(row);
         }
 
         private void OnIgnoredRowButtonClick(object sender, RoutedEventArgs e)
@@ -1766,13 +2295,7 @@ namespace MaterialScreen
             }
 
             bool asChecked = action == "restore-checked";
-            if (MaterialQueue.RestoreIgnoredRow(_ignoredRows, _rows, row, asChecked))
-            {
-                MaterialQueue.SortByTotalDescending(_rows, null);
-                _scrollMainToTop = true;
-                PersistProgress();
-                UpdateChrome();
-            }
+            RestoreIgnoredMain(row, asChecked);
         }
 
         private static T FindAncestor<T>(DependencyObject source) where T : DependencyObject
@@ -1882,6 +2405,14 @@ namespace MaterialScreen
                 return;
             }
 
+            if (_listShortcutCaptureIndex >= 0)
+            {
+                Key capturedKey = e.Key == Key.System ? e.SystemKey : e.Key;
+                HandleListShortcutCaptureInput(capturedKey, Keyboard.Modifiers);
+                e.Handled = true;
+                return;
+            }
+
             if (_settingsOverlay != null && _settingsOverlay.Visibility == Visibility.Visible)
             {
                 if (e.Key == Key.Escape)
@@ -1891,6 +2422,18 @@ namespace MaterialScreen
                 }
 
                 return;
+            }
+
+            bool filePopupOpen = _filePopup != null && _filePopup.IsOpen;
+            bool confirmOpen = _confirmOverlay != null && _confirmOverlay.Visibility == Visibility.Visible;
+            if (!filePopupOpen && !confirmOpen)
+            {
+                Key shortcutKey = e.Key == Key.System ? e.SystemKey : e.Key;
+                if (HandleListShortcutInput(shortcutKey, Keyboard.Modifiers, e.IsRepeat))
+                {
+                    e.Handled = true;
+                    return;
+                }
             }
 
             if (e.Key != Key.Escape)

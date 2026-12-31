@@ -16,6 +16,8 @@
     <SolidColorBrush x:Key="UiWindowFrameOuterBrush" Color="#DDD5C6"/>
     <SolidColorBrush x:Key="UiWindowFrameInnerBrush" Color="Transparent"/>
     <SolidColorBrush x:Key="UiHitTestUnderlayBrush" Color="Transparent"/>
+    <SolidColorBrush x:Key="UiSelectionFillBrush" Color="#E8F2EB"/>
+    <SolidColorBrush x:Key="UiSelectionBorderBrush" Color="#2F6B54"/>
     <sys:Double x:Key="UiChromeDisabledOpacity">0.34</sys:Double>
     <SolidColorBrush x:Key="UiCardBrush" Color="#FFFDF9"/>
     <SolidColorBrush x:Key="UiNavTrackBrush" Color="#E9E3D8"/>
@@ -107,6 +109,8 @@
     <SolidColorBrush x:Key="UiWindowFrameOuterTransparentBrush" Color="#2F6B54"/>
     <SolidColorBrush x:Key="UiWindowFrameInnerTransparentBrush" Color="#FFF8EA"/>
     <SolidColorBrush x:Key="UiHitTestUnderlayTransparentBrush" Color="#01000000"/>
+    <SolidColorBrush x:Key="UiSelectionFillTransparentBrush" Color="#33FFFFFF"/>
+    <SolidColorBrush x:Key="UiSelectionBorderTransparentBrush" Color="#FFFFFFFF"/>
     <SolidColorBrush x:Key="UiIconButtonFillTransparentBrush" Color="#E620352C"/>
     <SolidColorBrush x:Key="UiIconButtonBorderTransparentBrush" Color="#E6FFF8EA"/>
     <SolidColorBrush x:Key="UiIconHoverTransparentBrush" Color="#F22D4E41"/>
@@ -727,6 +731,10 @@
                 <Setter TargetName="StackBadge" Property="Background" Value="{DynamicResource UiStackBadgeCheckedBrush}"/>
                 <Setter TargetName="StackText" Property="Foreground" Value="{DynamicResource UiTextCheckedSoftBrush}"/>
             </DataTrigger>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter TargetName="Card" Property="Background" Value="{DynamicResource UiSelectionFillBrush}"/>
+                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource UiSelectionBorderBrush}"/>
+            </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
 
@@ -804,6 +812,12 @@
                         AutomationProperties.Name="{Binding RestoreCheckAutomationName}"/>
             </Grid>
         </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter TargetName="IgnoredCard" Property="Background" Value="{DynamicResource UiSelectionFillBrush}"/>
+                <Setter TargetName="IgnoredCard" Property="BorderBrush" Value="{DynamicResource UiSelectionBorderBrush}"/>
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 
     <DataTemplate x:Key="MaterialRowTemplate">
@@ -908,6 +922,10 @@
                 <Setter TargetName="StackText" Property="Foreground" Value="{DynamicResource UiTextCheckedSoftBrush}"/>
                 <Setter TargetName="ItemIcon" Property="Opacity" Value="0.55"/>
             </DataTrigger>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter TargetName="Card" Property="Background" Value="{DynamicResource UiSelectionFillBrush}"/>
+                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource UiSelectionBorderBrush}"/>
+            </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
 
@@ -998,5 +1016,11 @@
                         AutomationProperties.Name="{Binding RestoreCheckAutomationName}"/>
             </Grid>
         </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter TargetName="IgnoredCard" Property="Background" Value="{DynamicResource UiSelectionFillBrush}"/>
+                <Setter TargetName="IgnoredCard" Property="BorderBrush" Value="{DynamicResource UiSelectionBorderBrush}"/>
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 </ResourceDictionary>
