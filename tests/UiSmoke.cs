@@ -13,6 +13,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using MaterialScreen;
 
@@ -66,6 +67,34 @@ internal static class UiSmoke
         }
 
         field.SetValue(target, value);
+    }
+
+    private static byte BrushAlpha(Brush brush)
+    {
+        SolidColorBrush solid = brush as SolidColorBrush;
+        return solid == null ? (byte)0 : solid.Color.A;
+    }
+
+    private static T FindAncestor<T>(DependencyObject source) where T : DependencyObject
+    {
+        DependencyObject current = source;
+        while (current != null && !(current is T))
+        {
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return current as T;
+    }
+
+    private static byte PixelAlphaAt(FrameworkElement element, int x, int y)
+    {
+        RenderTargetBitmap bitmap = new RenderTargetBitmap(
+            (int)Math.Ceiling(element.ActualWidth), (int)Math.Ceiling(element.ActualHeight),
+            96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(element);
+        byte[] pixel = new byte[4];
+        bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
+        return pixel[3];
     }
 
     private static string Names(IEnumerable<MaterialRow> rows)
@@ -191,6 +220,88 @@ internal static class UiSmoke
         }
     }
 
+    private static void RenderOnDemoBackground(Window window, string path, double width, double height)
+    {
+        FrameworkElement root = (FrameworkElement)window.Content;
+        root.InvalidateMeasure();
+        root.InvalidateArrange();
+        root.Measure(new Size(width, height));
+        root.Arrange(new Rect(0, 0, width, height));
+        root.UpdateLayout();
+        FlushDispatcher();
+        root.UpdateLayout();
+        FlushDispatcher();
+
+        DrawingVisual visual = new DrawingVisual();
+        using (DrawingContext context = visual.RenderOpen())
+        {
+            LinearGradientBrush sky = new LinearGradientBrush(
+                Color.FromRgb(113, 167, 222), Color.FromRgb(201, 227, 241), 90);
+            context.DrawRectangle(sky, null, new Rect(0, 0, width, height));
+            context.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 231, 170)), null,
+                new Point(width - 104, 86), 38, 38);
+
+            SolidColorBrush cloud = new SolidColorBrush(Color.FromArgb(170, 255, 255, 255));
+            context.DrawRoundedRectangle(cloud, null, new Rect(48, 82, 94, 18), 9, 9);
+            context.DrawRoundedRectangle(cloud, null, new Rect(80, 64, 74, 18), 9, 9);
+            context.DrawRoundedRectangle(cloud, null, new Rect(275, 132, 116, 20), 10, 10);
+            context.DrawRoundedRectangle(cloud, null, new Rect(314, 114, 62, 20), 10, 10);
+            context.DrawRoundedRectangle(cloud, null, new Rect(362, 244, 86, 16), 8, 8);
+
+            // Blocky hills and ground stand in for a gameplay screen so the README can
+            // show what the transparent app looks like without shipping game assets.
+            context.DrawRectangle(new SolidColorBrush(Color.FromRgb(134, 173, 170)), null,
+                new Rect(0, 332, 152, 60));
+            context.DrawRectangle(new SolidColorBrush(Color.FromRgb(116, 157, 157)), null,
+                new Rect(112, 308, 150, 84));
+            context.DrawRectangle(new SolidColorBrush(Color.FromRgb(137, 176, 172)), null,
+                new Rect(234, 342, 126, 50));
+            context.DrawRectangle(new SolidColorBrush(Color.FromRgb(120, 162, 162)), null,
+                new Rect(330, 316, 164, 76));
+
+            const double tile = 48;
+            const double groundTop = 360;
+            for (int row = 0; row * tile < height - groundTop; row++)
+            {
+                for (int col = 0; col * tile < width; col++)
+                {
+                    int variant = (row * 7 + col * 11) % 3;
+                    Color fill;
+                    if (row == 0)
+                    {
+                        fill = Color.FromRgb((byte)(134 + variant * 7), (byte)(169 + variant * 4),
+                            (byte)(109 + variant * 5));
+                    }
+                    else
+                    {
+                        fill = Color.FromRgb((byte)(165 + variant * 5), (byte)(132 + variant * 4),
+                            (byte)(99 + variant * 3));
+                    }
+
+                    Rect block = new Rect(col * tile, groundTop + row * tile, tile, tile);
+                    context.DrawRectangle(new SolidColorBrush(fill),
+                        new Pen(new SolidColorBrush(Color.FromArgb(35, 40, 45, 30)), 1), block);
+                    context.DrawRectangle(new SolidColorBrush(Color.FromArgb(32, 255, 255, 255)), null,
+                        new Rect(block.X + 4, block.Y + 4, 10, 5));
+                    context.DrawRectangle(new SolidColorBrush(Color.FromArgb(28, 30, 40, 30)), null,
+                        new Rect(block.Right - 13, block.Bottom - 10, 8, 5));
+                }
+            }
+
+            context.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, width, height));
+        }
+
+        RenderTargetBitmap bitmap = new RenderTargetBitmap(
+            (int)Math.Ceiling(width), (int)Math.Ceiling(height), 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        PngBitmapEncoder encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using (FileStream stream = File.Create(path))
+        {
+            encoder.Save(stream);
+        }
+    }
+
     private static Button FindRowButton(ItemsControl list, MaterialRow row, string tag)
     {
         list.UpdateLayout();
@@ -272,6 +383,19 @@ internal static class UiSmoke
             MainWindow window = new MainWindow();
             const double clientWidth = 494;
             const double clientHeight = 774;
+            Grid shell = Field<Grid>(window, "_shell");
+            Button minimizeButton = Field<Button>(window, "_minimizeButton");
+            Button closeButton = Field<Button>(window, "_closeButton");
+            WindowChrome chrome = WindowChrome.GetWindowChrome(window);
+            Check(window.WindowStyle == WindowStyle.None && window.AllowsTransparency &&
+                  window.Opacity == 1.0 && BrushAlpha(window.Background) == 0 &&
+                  chrome != null && chrome.ResizeBorderThickness.Left > 0 &&
+                  minimizeButton != null && closeButton != null &&
+                  AutomationProperties.GetName(minimizeButton) == "最小化窗口" &&
+                  AutomationProperties.GetName(closeButton) == "关闭窗口",
+                "ui: the layered frame is borderless and provides custom minimize and close buttons");
+            Check(BrushAlpha(shell.Background) == 255,
+                "ui: normal mode paints an opaque warm canvas inside the transparent window frame");
 
             // 1. A fresh install has no hard-coded folder and invites the user to choose one.
             ObservableCollection<MaterialRow> rows = Field<ObservableCollection<MaterialRow>>(window, "_rows");
@@ -406,13 +530,76 @@ internal static class UiSmoke
                   ((SolidColorBrush)textureButton.Background).Color.A == 0 &&
                   FindDescendant<Image>(plainContainer) == null,
                 "ui: clicking the text button again hides textures and clears its green state");
+            Check(BrushAlpha(shell.Background) == 255 && PixelAlphaAt(windowRoot, 2, 400) == 255,
+                "ui: before 透明化 the rendered canvas is fully opaque");
             ClickButton(window, transparentButton);
-            Check(Field<bool>(window, "_isTransparent") && Math.Abs(window.Opacity - 0.72) < 0.001 &&
+            firstContainer = (DependencyObject)rowsList.ItemContainerGenerator.ContainerFromItem(rows[0]);
+            Border firstCard = FindDescendants<Border>(firstContainer).First();
+            TextBlock firstNameText = FindDescendants<TextBlock>(firstContainer).First(x => x.Text == rows[0].Name);
+            TextBlock firstStackText = FindDescendants<TextBlock>(firstContainer).First(x => x.Text == "24x64+39");
+            Border firstStackBadge = FindAncestor<Border>(firstStackText);
+            Check(Field<bool>(window, "_isTransparent") && window.Opacity == 1.0 &&
                   object.Equals(transparentButton.Tag, "active") &&
-                  ((SolidColorBrush)transparentButton.Background).Color.A > 0 &&
+                  BrushAlpha(transparentButton.Background) == 0 &&
+                  BrushAlpha(transparentLabel.Foreground) == 255 &&
+                  ((SolidColorBrush)transparentLabel.Foreground).Color == Color.FromRgb(0x2F, 0x6B, 0x54) &&
                   transparentButton.ToolTip.ToString().IndexOf("恢复不透明", StringComparison.Ordinal) >= 0,
-                "ui: clicking 透明化 makes the whole window translucent and highlights the button");
-            Render(window, Path.Combine(outputDirectory, "ui-transparent.png"), clientWidth, clientHeight);
+                "ui: 透明化 marks the button green without filling its background or fading the window");
+            Check(BrushAlpha(shell.Background) == 0 &&
+                  BrushAlpha(Field<Border>(window, "_navBar").Background) == 0 &&
+                  BrushAlpha(Field<ProgressBar>(window, "_progressBar").Background) == 0 &&
+                  BrushAlpha(Field<Border>(window, "_emptyIconBadge").Background) == 0 &&
+                  BrushAlpha(firstCard.Background) == 0 && BrushAlpha(firstCard.BorderBrush) == 0 &&
+                  BrushAlpha(firstStackBadge.Background) == 0,
+                "ui: 透明化 clears the canvas, navigation, progress track, row, badge and decorative borders");
+            Check(BrushAlpha(firstNameText.Foreground) == 255 &&
+                  BrushAlpha(firstStackText.Foreground) == 255 &&
+                  PixelAlphaAt(windowRoot, 2, 400) == 0,
+                "ui: 透明化 keeps text opaque while the rendered background becomes fully transparent");
+
+            ClickButton(window, settingsButton);
+            Grid transparentSettings = Field<Grid>(window, "_settingsOverlay");
+            Check(transparentSettings.Visibility == Visibility.Visible &&
+                  BrushAlpha(transparentSettings.Background) == 0 &&
+                  BrushAlpha(Field<Border>(window, "_hotkeyKeyBadge").Background) == 0 &&
+                  BrushAlpha(Field<Button>(window, "_restoreHotkeyButton").Background) == 0,
+                "ui: the settings page also loses its canvas, shortcut badge and button fills in 透明化 mode");
+            ClickButton(window, Field<Button>(window, "_settingsBackButton"));
+
+            Invoke(window, "ShowConfirmReset");
+            FlushDispatcher();
+            Grid transparentConfirm = Field<Grid>(window, "_confirmOverlay");
+            List<Border> confirmBorders = FindDescendants<Border>(transparentConfirm);
+            Check(transparentConfirm.Visibility == Visibility.Visible &&
+                  BrushAlpha(transparentConfirm.Background) == 0 &&
+                  confirmBorders.Count >= 2 &&
+                  BrushAlpha(confirmBorders[0].Background) == 0 &&
+                  BrushAlpha(confirmBorders[1].Background) == 0 &&
+                  BrushAlpha(confirmBorders[1].BorderBrush) == 0,
+                "ui: reset confirmation drops its dim scrim and modal card paints while keeping its text");
+            ClickButton(window, Field<Button>(window, "_confirmCancelButton"));
+
+            Popup transparentPopup = (Popup)Invoke(window, "CreateFilePopup");
+            Grid transparentPopupRoot = (Grid)transparentPopup.Child;
+            transparentPopupRoot.Measure(new Size(transparentPopupRoot.Width, double.PositiveInfinity));
+            transparentPopupRoot.Arrange(new Rect(0, 0, transparentPopupRoot.Width, transparentPopupRoot.DesiredSize.Height));
+            transparentPopupRoot.UpdateLayout();
+            FlushDispatcher();
+            List<Border> popupBorders = FindDescendants<Border>(transparentPopupRoot);
+            List<Button> popupOptions = FindDescendants<Button>(transparentPopupRoot);
+            List<TextBlock> popupTexts = FindDescendants<TextBlock>(transparentPopupRoot)
+                .Where(x => !string.IsNullOrEmpty(x.Text)).ToList();
+            Check(BrushAlpha(transparentPopupRoot.Background) == 0 &&
+                  popupBorders.Count >= 2 &&
+                  BrushAlpha(popupBorders[0].Background) == 0 &&
+                  BrushAlpha(popupBorders[1].Background) == 0 &&
+                  BrushAlpha(popupBorders[1].BorderBrush) == 0 &&
+                  popupOptions.Count > 0 &&
+                  popupOptions.All(x => BrushAlpha(x.Background) == 0) &&
+                  popupTexts.Count > 0 && popupTexts.All(x => BrushAlpha(x.Foreground) == 255),
+                "ui: the file dropdown has transparent surfaces and options with fully opaque text");
+
+            RenderOnDemoBackground(window, Path.Combine(outputDirectory, "ui-transparent.png"), clientWidth, clientHeight);
             MainWindow reopenedWindow = new MainWindow();
             FlushDispatcher();
             ObservableCollection<MaterialRow> reopenedRows =
@@ -422,8 +609,10 @@ internal static class UiSmoke
                   reopenedRows.All(row => string.IsNullOrEmpty(row.IconPath)),
                 "ui: texture visibility is not remembered; a reopened window starts with textures off");
             Check(reopenedWindow.Opacity == 1.0 &&
-                  Field<Button>(reopenedWindow, "_transparentButton").Tag == null,
-                "ui: transparency is not remembered; a fresh window opens fully opaque");
+                  !Field<bool>(reopenedWindow, "_isTransparent") &&
+                  Field<Button>(reopenedWindow, "_transparentButton").Tag == null &&
+                  BrushAlpha(Field<Grid>(reopenedWindow, "_shell").Background) == 255,
+                "ui: 透明化 is not remembered; a fresh window opens with the normal opaque fills");
             string textureWarning = null;
             SetField(reopenedWindow, "_textureErrorNotifier", (Action<string>)delegate(string message)
             {
@@ -440,8 +629,11 @@ internal static class UiSmoke
             ClickButton(window, transparentButton);
             Check(!Field<bool>(window, "_isTransparent") && window.Opacity == 1.0 &&
                   transparentButton.Tag == null &&
-                  ((SolidColorBrush)transparentButton.Background).Color.A == 0,
-                "ui: clicking 透明化 again restores the fully opaque window");
+                  BrushAlpha(transparentButton.Background) == 0 &&
+                  BrushAlpha(shell.Background) == 255 &&
+                  BrushAlpha(Field<Border>(window, "_navBar").Background) == 255 &&
+                  BrushAlpha(FindDescendants<Border>(firstContainer).First().Background) == 255,
+                "ui: clicking 透明化 again restores every normal background and card fill");
             ClickButton(window, textureButton);
 
             Button pinButton = Field<Button>(window, "_pinButton");
@@ -457,6 +649,12 @@ internal static class UiSmoke
             Check(Math.Abs(pinAt.Y - headerUpdateAt.Y) < 0.5 && pinAt.X < headerUpdateAt.X &&
                   pinAt.X > windowRoot.ActualWidth / 2.0,
                 "ui: pin button sits beside update button in the top-right header");
+            Point minimizeAt = minimizeButton.TranslatePoint(new Point(0, 0), windowRoot);
+            Point closeAt = closeButton.TranslatePoint(new Point(0, 0), windowRoot);
+            Check(Math.Abs(minimizeAt.Y - headerUpdateAt.Y) < 0.5 &&
+                  Math.Abs(closeAt.Y - headerUpdateAt.Y) < 0.5 &&
+                  minimizeAt.X > headerUpdateAt.X && closeAt.X > minimizeAt.X,
+                "ui: minimize and close buttons follow the update button at the top-right");
             ClickButton(window, pinButton);
             Check(window.Topmost && object.Equals(pinButton.Tag, "active") &&
                   pinButton.ToolTip.ToString().IndexOf("取消固定", StringComparison.Ordinal) >= 0,
@@ -483,8 +681,12 @@ internal static class UiSmoke
                   gearAt.X <= 30 && gearAt.Y > windowRoot.ActualHeight * 0.85,
                 "ui: gear button starts at the bottom-left and settings page is hidden");
             ClickButton(window, settingsButton);
-            Check(settingsOverlay.Visibility == Visibility.Visible,
-                "ui: clicking gear opens the full-page settings overlay");
+            Button settingsMinimizeButton = Field<Button>(window, "_settingsMinimizeButton");
+            Button settingsCloseButton = Field<Button>(window, "_settingsCloseButton");
+            Check(settingsOverlay.Visibility == Visibility.Visible &&
+                  AutomationProperties.GetName(settingsMinimizeButton) == "最小化窗口" &&
+                  AutomationProperties.GetName(settingsCloseButton) == "关闭窗口",
+                "ui: clicking gear opens the full-page settings overlay with window controls still available");
             TextBlock hotkeyKeyText = Field<TextBlock>(window, "_hotkeyKeyText");
             TextBlock hotkeyStatus = Field<TextBlock>(window, "_hotkeyStatusText");
             Button hotkeyCaptureButton = Field<Button>(window, "_hotkeyCaptureButton");

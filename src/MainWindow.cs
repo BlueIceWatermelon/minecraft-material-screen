@@ -15,6 +15,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
+using System.Windows.Shell;
 using System.Windows.Shapes;
 
 namespace MaterialScreen
@@ -31,6 +32,8 @@ namespace MaterialScreen
         private const string GlyphEmptyFolder = "\uE838";
         private const string GlyphSettings = "\uE713";
         private const string GlyphBack = "\uE72B";
+        private const string GlyphMinimize = "\uE921";
+        private const string GlyphClose = "\uE8BB";
 
         private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI");
         private static readonly FontFamily NumberFont = new FontFamily("Bahnschrift");
@@ -38,29 +41,14 @@ namespace MaterialScreen
 
         private static class Palette
         {
-            public static readonly SolidColorBrush Canvas = Make("#F3EFE6");
-            public static readonly SolidColorBrush Surface = Make("#FFFDF8");
-            public static readonly SolidColorBrush SurfaceHover = Make("#FCFAF4");
             public static readonly SolidColorBrush Ink = Make("#203028");
             public static readonly SolidColorBrush InkSoft = Make("#3A4A41");
             public static readonly SolidColorBrush Muted = Make("#7B8278");
             public static readonly SolidColorBrush Faint = Make("#999B91");
-            public static readonly SolidColorBrush Border = Make("#E5DED1");
             public static readonly SolidColorBrush Accent = Make("#2F6B54");
-            public static readonly SolidColorBrush AccentSoft = Make("#EDF4EE");
-            public static readonly SolidColorBrush TextureActive = Make("#D6E9DB");
-            public static readonly SolidColorBrush PaleTrack = Make("#E6DFD2");
-            public static readonly SolidColorBrush NavTrack = Make("#E9E3D8");
-            public static readonly SolidColorBrush NavBadge = Make("#DCD5C8");
-            public static readonly SolidColorBrush IgnoredSurface = Make("#F8F4EB");
-            public static readonly SolidColorBrush IgnoredSoft = Make("#F2ECE1");
             public static readonly SolidColorBrush IgnoredText = Make("#766B5B");
-            public static readonly SolidColorBrush WarmSoft = Make("#F2EADF");
-            public static readonly SolidColorBrush WarmText = Make("#785A3E");
             public static readonly SolidColorBrush Cream = Make("#FFF8EA");
-            public static readonly SolidColorBrush SageBright = Make("#93BBA2");
             public static readonly SolidColorBrush Error = Make("#A2543D");
-            public static readonly SolidColorBrush ErrorSoft = Make("#F6EAE3");
             public static readonly SolidColorBrush WarningText = Make("#9A4F38");
 
             private static SolidColorBrush Make(string hex)
@@ -75,6 +63,7 @@ namespace MaterialScreen
         private readonly AppState _state;
         private readonly ObservableCollection<MaterialRow> _rows;
         private readonly ObservableCollection<MaterialRow> _ignoredRows;
+        private readonly Dictionary<string, object> _normalThemeResources = new Dictionary<string, object>();
         private List<MaterialFileEntry> _files;
         private MaterialFileEntry _currentFile;
         private ParsedMaterialList _parsed;
@@ -87,6 +76,9 @@ namespace MaterialScreen
         private Button _pinButton;
         private System.Windows.Shapes.Path _pinIconPath;
         private Button _refreshButton;
+        private Button _minimizeButton;
+        private Button _closeButton;
+        private Grid _shell;
         private Border _navBar;
         private Button _mainTabButton;
         private Button _ignoreTabButton;
@@ -145,6 +137,8 @@ namespace MaterialScreen
         private Grid _confirmOverlay;
         private Button _confirmResetButton;
         private Button _confirmCancelButton;
+        private Button _settingsMinimizeButton;
+        private Button _settingsCloseButton;
         private Popup _filePopup;
 
         private enum EmptyKind
@@ -161,6 +155,7 @@ namespace MaterialScreen
         public MainWindow()
         {
             Resources = LoadUiResources();
+            CaptureThemeResources();
             _store = new StateStore();
             _state = _store.Load();
             _rows = new ObservableCollection<MaterialRow>();
@@ -202,7 +197,18 @@ namespace MaterialScreen
             Height = 813;
             MinWidth = 480;
             MinHeight = 660;
-            Background = Palette.Canvas;
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            ResizeMode = ResizeMode.CanResize;
+            Background = Brushes.Transparent;
+            WindowChrome.SetWindowChrome(this, new WindowChrome
+            {
+                CaptionHeight = 0,
+                CornerRadius = new CornerRadius(0),
+                GlassFrameThickness = new Thickness(0),
+                ResizeBorderThickness = new Thickness(6),
+                UseAeroCaptionButtons = false
+            });
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
@@ -272,7 +278,8 @@ namespace MaterialScreen
 
         private void BuildInterface()
         {
-            Grid shell = new Grid();
+            _shell = new Grid();
+            _shell.SetResourceReference(Panel.BackgroundProperty, "UiCanvasBrush");
             Grid main = new Grid { Margin = new Thickness(24, 18, 24, 12) };
 
             for (int i = 0; i < 7; i++)
@@ -283,7 +290,7 @@ namespace MaterialScreen
                 });
             }
 
-            shell.Children.Add(main);
+            _shell.Children.Add(main);
             main.Children.Add(BuildHeader());
             main.Children.Add(BuildContextRow());
             main.Children.Add(BuildNavigation());
@@ -300,12 +307,12 @@ namespace MaterialScreen
             _settingsOverlay = BuildSettingsOverlay();
             _settingsOverlay.Visibility = Visibility.Collapsed;
             Panel.SetZIndex(_settingsOverlay, 15);
-            shell.Children.Add(_settingsOverlay);
+            _shell.Children.Add(_settingsOverlay);
 
             _confirmOverlay = BuildConfirmOverlay();
             Panel.SetZIndex(_confirmOverlay, 20);
-            shell.Children.Add(_confirmOverlay);
-            Content = shell;
+            _shell.Children.Add(_confirmOverlay);
+            Content = _shell;
         }
 
         private Grid BuildHeader()
@@ -315,29 +322,33 @@ namespace MaterialScreen
                 Height = 42,
                 Margin = new Thickness(0, 0, 0, 2)
             };
+            header.Background = Brushes.Transparent;
+            header.MouseLeftButtonDown += OnTitleBarMouseLeftButtonDown;
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             Grid mark = new Grid { Width = 38, Height = 38 };
-            mark.Children.Add(new Border
+            Border markBack = new Border
             {
-                CornerRadius = new CornerRadius(12),
-                Background = Palette.Ink
-            });
+                CornerRadius = new CornerRadius(12)
+            };
+            markBack.SetResourceReference(Border.BackgroundProperty, "UiLogoBackBrush");
+            mark.Children.Add(markBack);
             Canvas art = new Canvas { Width = 38, Height = 38 };
-            art.Children.Add(MakeBar(8, 12, 13, 3, Palette.Cream, 1.0));
-            art.Children.Add(MakeBar(8, 18, 10, 3, Palette.Cream, 0.66));
-            art.Children.Add(MakeBar(8, 24, 7, 3, Palette.Cream, 0.40));
-            art.Children.Add(new Border
+            art.Children.Add(MakeBar(8, 12, 13, 3, "UiLogoBarBrush", 1.0));
+            art.Children.Add(MakeBar(8, 18, 10, 3, "UiLogoBarBrush", 0.66));
+            art.Children.Add(MakeBar(8, 24, 7, 3, "UiLogoBarBrush", 0.40));
+            Border checkBadge = new Border
             {
                 Width = 14,
                 Height = 14,
-                CornerRadius = new CornerRadius(7),
-                Background = Palette.SageBright
-            });
-            Canvas.SetLeft(art.Children[art.Children.Count - 1], 18);
-            Canvas.SetTop(art.Children[art.Children.Count - 1], 18);
+                CornerRadius = new CornerRadius(7)
+            };
+            checkBadge.SetResourceReference(Border.BackgroundProperty, "UiLogoCircleBrush");
+            art.Children.Add(checkBadge);
+            Canvas.SetLeft(checkBadge, 18);
+            Canvas.SetTop(checkBadge, 18);
             System.Windows.Shapes.Path tick = new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse("M 2.2,6.2 L 5,9 L 10.2,3.4"),
@@ -403,6 +414,28 @@ namespace MaterialScreen
             _refreshButton.Click += OnRefreshClick;
             AutomationProperties.SetName(_refreshButton, "更新并按需求总数排序");
 
+            _minimizeButton = new Button
+            {
+                Style = StyleOf("IconButtonStyle"),
+                Content = MakeGlyph(GlyphMinimize, 12.5, Palette.InkSoft),
+                ToolTip = "最小化窗口",
+                Margin = new Thickness(10, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _minimizeButton.Click += OnMinimizeClick;
+            AutomationProperties.SetName(_minimizeButton, "最小化窗口");
+
+            _closeButton = new Button
+            {
+                Style = StyleOf("IconButtonStyle"),
+                Content = MakeGlyph(GlyphClose, 12.5, Palette.InkSoft),
+                ToolTip = "关闭窗口",
+                Margin = new Thickness(6, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _closeButton.Click += OnCloseClick;
+            AutomationProperties.SetName(_closeButton, "关闭窗口");
+
             StackPanel headerActions = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -411,21 +444,24 @@ namespace MaterialScreen
             };
             headerActions.Children.Add(_pinButton);
             headerActions.Children.Add(_refreshButton);
+            headerActions.Children.Add(_minimizeButton);
+            headerActions.Children.Add(_closeButton);
             Grid.SetColumn(headerActions, 2);
             header.Children.Add(headerActions);
             return header;
         }
 
-        private static Border MakeBar(double left, double top, double width, double height, Brush brush, double opacity)
+        private static Border MakeBar(
+            double left, double top, double width, double height, string backgroundResourceKey, double opacity)
         {
             Border bar = new Border
             {
                 Width = width,
                 Height = height,
                 CornerRadius = new CornerRadius(height / 2.0),
-                Background = brush,
                 Opacity = opacity
             };
+            bar.SetResourceReference(Border.BackgroundProperty, backgroundResourceKey);
             Canvas.SetLeft(bar, left);
             Canvas.SetTop(bar, top);
             return bar;
@@ -439,9 +475,9 @@ namespace MaterialScreen
                 Margin = new Thickness(0, 8, 0, 0),
                 Padding = new Thickness(3),
                 CornerRadius = new CornerRadius(12),
-                Background = Palette.NavTrack,
                 SnapsToDevicePixels = true
             };
+            _navBar.SetResourceReference(Border.BackgroundProperty, "UiNavTrackBrush");
             Grid grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -652,9 +688,9 @@ namespace MaterialScreen
             Border rule = new Border
             {
                 Height = 1,
-                Background = Palette.Border,
                 Margin = new Thickness(0, 9, 0, 0)
             };
+            rule.SetResourceReference(Border.BackgroundProperty, "UiBorderBrush");
             Grid.SetRow(rule, 1);
             panel.Children.Add(rule);
             return panel;
@@ -789,9 +825,9 @@ namespace MaterialScreen
                 Width = 64,
                 Height = 64,
                 CornerRadius = new CornerRadius(22),
-                Background = Palette.AccentSoft,
                 HorizontalAlignment = HorizontalAlignment.Center
             };
+            _emptyIconBadge.SetResourceReference(Border.BackgroundProperty, "UiAccentSoftBrush");
             _emptyGlyph = MakeGlyph(GlyphEmptyFolder, 26, Palette.Accent);
             _emptyIconBadge.Child = _emptyGlyph;
             _emptyState.Children.Add(_emptyIconBadge);
@@ -913,9 +949,9 @@ namespace MaterialScreen
         {
             Grid overlay = new Grid
             {
-                Background = Palette.Canvas,
                 Visibility = Visibility.Collapsed
             };
+            overlay.SetResourceReference(Panel.BackgroundProperty, "UiCanvasBrush");
             Grid page = new Grid { Margin = new Thickness(24, 18, 24, 16) };
             page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -924,8 +960,11 @@ namespace MaterialScreen
             page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             Grid header = new Grid { Height = 42 };
+            header.Background = Brushes.Transparent;
+            header.MouseLeftButtonDown += OnTitleBarMouseLeftButtonDown;
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _settingsBackButton = new Button
             {
                 Style = StyleOf("IconButtonStyle"),
@@ -949,6 +988,38 @@ namespace MaterialScreen
             titleStack.Children.Add(subtitle);
             Grid.SetColumn(titleStack, 1);
             header.Children.Add(titleStack);
+
+            _settingsMinimizeButton = new Button
+            {
+                Style = StyleOf("IconButtonStyle"),
+                Content = MakeGlyph(GlyphMinimize, 12.5, Palette.InkSoft),
+                ToolTip = "最小化窗口",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _settingsMinimizeButton.Click += OnMinimizeClick;
+            AutomationProperties.SetName(_settingsMinimizeButton, "最小化窗口");
+
+            _settingsCloseButton = new Button
+            {
+                Style = StyleOf("IconButtonStyle"),
+                Content = MakeGlyph(GlyphClose, 12.5, Palette.InkSoft),
+                ToolTip = "关闭窗口",
+                Margin = new Thickness(6, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _settingsCloseButton.Click += OnCloseClick;
+            AutomationProperties.SetName(_settingsCloseButton, "关闭窗口");
+
+            StackPanel settingsActions = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            settingsActions.Children.Add(_settingsMinimizeButton);
+            settingsActions.Children.Add(_settingsCloseButton);
+            Grid.SetColumn(settingsActions, 2);
+            header.Children.Add(settingsActions);
             Grid.SetRow(header, 0);
             page.Children.Add(header);
 
@@ -991,10 +1062,10 @@ namespace MaterialScreen
                 Margin = new Thickness(10, 0, 0, 0),
                 MinWidth = 54,
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = Palette.NavTrack,
-                BorderBrush = Palette.Border,
                 BorderThickness = new Thickness(1)
             };
+            _hotkeyKeyBadge.SetResourceReference(Border.BackgroundProperty, "UiNavTrackBrush");
+            _hotkeyKeyBadge.SetResourceReference(Border.BorderBrushProperty, "UiBorderBrush");
             _hotkeyKeyText = MakeText("`", 13, Palette.Ink, FontWeights.SemiBold,
                 new FontFamily("Bahnschrift, Microsoft YaHei UI"));
             _hotkeyKeyText.HorizontalAlignment = HorizontalAlignment.Center;
@@ -1039,9 +1110,9 @@ namespace MaterialScreen
         {
             Grid overlay = new Grid
             {
-                Background = (SolidColorBrush)new BrushConverter().ConvertFromString("#991D2A23"),
                 Visibility = Visibility.Collapsed
             };
+            overlay.SetResourceReference(Panel.BackgroundProperty, "UiScrimBrush");
             overlay.MouseLeftButtonDown += OnConfirmOverlayMouseDown;
             overlay.SizeChanged += delegate(object sender, SizeChangedEventArgs e)
             {
@@ -1060,9 +1131,8 @@ namespace MaterialScreen
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(16, 0, 16, 0)
             };
-            cardHost.Children.Add(new Border
+            Border shadow = new Border
             {
-                Background = Palette.Surface,
                 CornerRadius = new CornerRadius(18),
                 Margin = new Thickness(0),
                 Effect = new DropShadowEffect
@@ -1073,16 +1143,18 @@ namespace MaterialScreen
                     Opacity = 0.25,
                     Color = (Color)ColorConverter.ConvertFromString("#1B2A23")
                 }
-            });
+            };
+            shadow.SetResourceReference(Border.BackgroundProperty, "UiSurfaceBrush");
+            cardHost.Children.Add(shadow);
 
             Border card = new Border
             {
-                Background = Palette.Surface,
-                BorderBrush = Palette.Border,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(18),
                 Padding = new Thickness(22, 20, 22, 18)
             };
+            card.SetResourceReference(Border.BackgroundProperty, "UiSurfaceBrush");
+            card.SetResourceReference(Border.BorderBrushProperty, "UiBorderBrush");
             StackPanel stack = new StackPanel();
             stack.Children.Add(MakeText("重置这份清单？", 16.5, Palette.Ink, FontWeights.Bold, UiFont));
             TextBlock desc = MakeText("会清除所有勾选和忽略项，并恢复材料表里的原始顺序。", 12, Palette.Muted, FontWeights.Normal, UiFont);
