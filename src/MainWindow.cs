@@ -182,7 +182,15 @@ namespace MaterialScreen
             BuildInterface();
             _textureErrorNotifier = delegate(string message)
             {
-                MessageBox.Show(this, message, "贴图加载出错", MessageBoxButton.OK, MessageBoxImage.Warning);
+                try
+                {
+                    TextureErrorDialog dialog = new TextureErrorDialog(this, message);
+                    dialog.ShowDialog();
+                }
+                catch
+                {
+                    MessageBox.Show(this, message, "贴图加载出错", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
             };
             UpdateTextureUi();
             UpdateTransparentUi();
@@ -190,7 +198,7 @@ namespace MaterialScreen
             LoadInitialState();
         }
 
-        private static ResourceDictionary LoadUiResources()
+        internal static ResourceDictionary LoadUiResources()
         {
             using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("MaterialScreen.UI.xaml"))
             {

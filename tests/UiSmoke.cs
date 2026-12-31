@@ -83,6 +83,24 @@ internal static class UiSmoke
                solid.Color.R == 255 && solid.Color.G == 255 && solid.Color.B == 255;
     }
 
+    private static int CountOccurrences(string text, string value)
+    {
+        if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(value))
+        {
+            return 0;
+        }
+
+        int count = 0;
+        int index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+
+        return count;
+    }
+
     private static bool PressListShortcut(Window window, Key key, ModifierKeys modifiers, bool isRepeat)
     {
         object result = Invoke(window, "HandleListShortcutInput", key, modifiers, isRepeat);
@@ -738,9 +756,31 @@ internal static class UiSmoke
             ClickButton(reopenedWindow, Field<Button>(reopenedWindow, "_textureButton"));
             FlushDispatcher();
             Check(textureWarning != null &&
-                  textureWarning.IndexOf("版本过低", StringComparison.Ordinal) >= 0 &&
+                  CountOccurrences(textureWarning, "版本过低") == 1 &&
+                  CountOccurrences(textureWarning, "资源格式不兼容") == 1 &&
                   textureWarning.IndexOf("占位图", StringComparison.Ordinal) >= 0,
-                "ui: texture loading errors show a warning that mentions an old game version and placeholders");
+                "ui: texture loading errors mention the version/resource warning once and mention placeholders");
+            TextureErrorDialog errorDialog = new TextureErrorDialog(reopenedWindow, textureWarning);
+            FrameworkElement errorRoot = (FrameworkElement)errorDialog.Content;
+            List<TextBlock> errorTexts = FindDescendants<TextBlock>(errorRoot)
+                .Where(x => !string.IsNullOrEmpty(x.Text)).ToList();
+            List<Button> errorButtons = FindDescendants<Button>(errorRoot);
+            Check(errorDialog.WindowStyle == WindowStyle.None && !errorDialog.AllowsTransparency &&
+                  !errorDialog.ShowInTaskbar && errorDialog.Width >= 420 &&
+                  BrushAlpha(errorDialog.Background) == 255 &&
+                  BrushAlpha(((Border)errorRoot).Background) == 255 &&
+                  errorTexts.Any(x => x.Text == "贴图加载出错") &&
+                  errorTexts.Any(x => x.Text.IndexOf("版本过低", StringComparison.Ordinal) >= 0) &&
+                  errorButtons.Any(x => object.Equals(x.Content, "知道了")) &&
+                  errorButtons.Any(x => AutomationProperties.GetName(x) == "关闭"),
+                "ui: texture errors use an opaque warm custom dialog with a single warning and an OK action");
+            errorRoot.Measure(new Size(470, double.PositiveInfinity));
+            errorRoot.Arrange(new Rect(0, 0, 470, errorRoot.DesiredSize.Height));
+            errorRoot.UpdateLayout();
+            FlushDispatcher();
+            RenderElement(errorRoot, Path.Combine(outputDirectory, "ui-texture-error.png"),
+                (Brush)new BrushConverter().ConvertFromString("#F3EFE6"));
+            errorDialog.Close();
             ClickButton(window, transparentButton);
             Check(!Field<bool>(window, "_isTransparent") && window.Opacity == 1.0 &&
                   transparentButton.Tag == null &&

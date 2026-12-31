@@ -119,15 +119,15 @@ namespace MaterialScreen
             string itemId;
             if (_nameToItemId.Count == 0)
             {
-                error = "没有在本机 Minecraft 中找到可用的中文物品名称表，可能是游戏版本过低或客户端资源不完整。";
+                error = "没有在本机 Minecraft 中找到可用的中文物品名称表，请确认客户端资源完整。";
             }
             else if (!_nameToItemId.TryGetValue(key.Trim(), out itemId))
             {
-                error = "没有在本机 Minecraft 里找到物品“" + key + "”，可能是版本过低、翻译名称不同，或者来自未安装的模组。";
+                error = "没有在本机 Minecraft 里找到物品“" + key + "”，可能是翻译名称不同，或者来自未安装的模组。";
             }
             else
             {
-                error = "读取物品“" + key + "”的贴图失败，可能是游戏版本过低或资源格式不兼容。";
+                error = "读取物品“" + key + "”的贴图失败。";
             }
 
             return false;
