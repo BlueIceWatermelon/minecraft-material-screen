@@ -1,4 +1,4 @@
-# 材料小屏 · v0.3.0
+# 材料小屏 · v0.4.0
 
 把 Litematica 投影材料列表变成一张可以逐项勾选、忽略、自动排队的小屏。
 
@@ -11,12 +11,12 @@
 ## 下载与使用
 
 - **下载成品**：[GitHub Releases](https://github.com/BlueIceWatermelon/minecraft-material-screen/releases/latest)
-- 下载 `MaterialScreen-v0.3.0.exe` 后双击就能用。Windows 10 / 11 单文件小程序，不需要安装，也不依赖 Python、Node.js 或联网，使用系统自带的 .NET Framework 4.8。
+- 下载 `MaterialScreen-v0.4.0.exe` 后双击就能用。Windows 10 / 11 单文件小程序，不需要安装，也不依赖 Python、Node.js 或联网，使用系统自带的 .NET Framework 4.8。
 - 第一次打开不会读取任何写死的本地路径：点“选择文件夹”，找到存放 Litematica 材料列表 TXT / CSV 的文件夹即可。
 - 第一次打开时还会自动在桌面创建一个“材料小屏”快捷方式。
 - 之后再打开会记住上次选的文件夹和材料清单。
 
-> 发布说明：`main` 会继续接收小调整，但只有明确说“发版”时才会创建新的 Release；当前最新 Release 为 `v0.3.0`。
+> 发布说明：`main` 会继续接收小调整，但只有明确说“发版”时才会创建新的 Release；当前最新 Release 为 `v0.4.0`。
 
 ## 主材料列表
 
